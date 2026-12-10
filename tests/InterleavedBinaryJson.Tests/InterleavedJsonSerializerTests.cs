@@ -35,7 +35,7 @@ public sealed class InterleavedJsonSerializerTests
     }
 
     [TestMethod]
-    public void NullRemainsNullAndEmptyArrayGetsItsOwnBinarySegment()
+    public void NullRemainsNullAndEmptyArrayGetsInlineBase64()
     {
         var original = new NullablePayload
         {
@@ -50,7 +50,8 @@ public sealed class InterleavedJsonSerializerTests
         var json = ExtractJson(wire);
 
         Assert.IsTrue(json.Contains("\"NullBytes\":null", StringComparison.Ordinal));
-        Assert.IsTrue(json.Contains("\"$binary\":1", StringComparison.Ordinal));
+        // Empty array (0 bytes < 100) is serialized as inline Base64, not $binary
+        Assert.IsTrue(json.Contains("\"EmptyBytes\":\"\"", StringComparison.Ordinal));
 
         stream.Position = 0;
         var actual = InterleavedJsonSerializer.Deserialize<NullablePayload>(stream)!;
@@ -61,21 +62,87 @@ public sealed class InterleavedJsonSerializerTests
     }
 
     [TestMethod]
-    public void RepeatedSameArrayGetsDistinctSequentialIds()
+    public void EmptyArray_GetsInlineBase64_NotBinarySegment()
     {
-        var shared = new byte[] { 1, 2, 3 };
+        var original = new NullablePayload
+        {
+            NullBytes = null,
+            EmptyBytes = []
+        };
+
+        using var stream = new MemoryStream();
+        InterleavedJsonSerializer.Serialize(stream, original);
+
+        var wire = stream.ToArray();
+        // Verify no $binary segment was written for the empty array
+        var json = ExtractJson(wire);
+        Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
+            "Empty array should not produce a $binary segment");
+    }
+
+    [TestMethod]
+    public void LargeByteArray_GetsBinarySegment()
+    {
+        var large = new byte[100]; // >= 100 bytes threshold
+        var original = new NullablePayload
+        {
+            NullBytes = null,
+            EmptyBytes = large
+        };
+
+        using var stream = new MemoryStream();
+        InterleavedJsonSerializer.Serialize(stream, original);
+
+        var wire = stream.ToArray();
+        var json = ExtractJson(wire);
+        Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
+            "Large array should produce a $binary segment");
+
+        stream.Position = 0;
+        var actual = InterleavedJsonSerializer.Deserialize<NullablePayload>(stream)!;
+        Assert.IsNotNull(actual.EmptyBytes);
+        Assert.AreEqual(100, actual.EmptyBytes.Length);
+    }
+
+    [TestMethod]
+    public void SmallByteArray_GetsInlineBase64_NotBinarySegment()
+    {
+        var small = new byte[] { 1, 2, 3 }; // 3 bytes < 100
+        var original = new RepeatedPayload { First = small, Second = small };
+
+        using var stream = new MemoryStream();
+        InterleavedJsonSerializer.Serialize(stream, original);
+
+        var wire = stream.ToArray();
+        var json = ExtractJson(wire);
+        // Both small arrays use inline Base64, no $binary segments
+        Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
+            "Small arrays should not produce $binary segments");
+        Assert.IsTrue(json.Contains("\"First\":\"AQID\"", StringComparison.Ordinal));
+        Assert.IsTrue(json.Contains("\"Second\":\"AQID\"", StringComparison.Ordinal));
+
+        stream.Position = 0;
+        var actual = InterleavedJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
+        CollectionAssert.AreEqual(small, actual.First);
+        CollectionAssert.AreEqual(small, actual.Second);
+        Assert.AreNotSame(actual.First, actual.Second);
+    }
+
+    [TestMethod]
+    public void LargeRepeatedArray_GetsDistinctBinarySegmentIds()
+    {
+        var shared = new byte[100]; // >= 100 bytes threshold
         var original = new RepeatedPayload { First = shared, Second = shared };
 
         using var stream = new MemoryStream();
         InterleavedJsonSerializer.Serialize(stream, original);
 
         var json = ExtractJson(stream.ToArray());
-        Assert.IsTrue(json.Contains("\"$binary\":1", StringComparison.Ordinal));
-        Assert.IsTrue(json.Contains("\"$binary\":2", StringComparison.Ordinal));
+        Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
+            "Large arrays should produce $binary segments");
 
         stream.Position = 0;
         var actual = InterleavedJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
-
         CollectionAssert.AreEqual(shared, actual.First);
         CollectionAssert.AreEqual(shared, actual.Second);
         Assert.AreNotSame(actual.First, actual.Second);

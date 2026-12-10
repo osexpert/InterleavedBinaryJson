@@ -10,6 +10,15 @@ namespace InterleavedBinaryJson;
 /// </summary>
 internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 {
+    /// <summary>
+    /// Byte arrays smaller than this are serialized as inline Base64 JSON strings
+    /// instead of an interleaved <c>$binary</c> segment, because the framing overhead
+    /// (~30+ bytes) would make the wire format larger than Base64 for small payloads.
+    /// Measured crossover: root byte[] at ~85 bytes, wrapped property at ~100 bytes.
+    /// Using 100 guarantees interleaved is never larger than Base64 above the threshold.
+    /// </summary>
+    private const int MinBinarySegmentSize = 100;
+
     public override bool CanConvert(Type typeToConvert) =>
         typeToConvert == typeof(byte[]) ||
         typeToConvert == typeof(Memory<byte>) ||
@@ -45,11 +54,20 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
             T value,
             JsonSerializerOptions options)
         {
-            // Commit all JSON emitted before this value. The binary frame is then
-            // physically placed before the JSON reference for this value.
+            var bytes = GetBytes(value);
+
+            // Small payloads: write inline Base64 JSON string. The interleaved
+            // binary segment framing (~30+ bytes) would be larger than Base64.
+            if (bytes.Length < MinBinarySegmentSize)
+            {
+                writer.WriteStringValue(Convert.ToBase64String(bytes));
+                return;
+            }
+
+            // Larger payloads: use interleaved binary segment.
             writer.Flush();
 
-            var id = BinarySerializationContext.Current.WriteBinary(GetBytes(value));
+            var id = BinarySerializationContext.Current.WriteBinary(bytes);
 
             writer.WriteStartObject();
             writer.WriteNumber("$binary", id);
@@ -61,8 +79,18 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
             Type typeToConvert,
             JsonSerializerOptions options)
         {
+            // Inline Base64 JSON string (used for small payloads).
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                var base64 = reader.GetString();
+                if (base64 is null)
+                    throw new JsonException("Expected a Base64 string value.");
+                return FromBytes(Convert.FromBase64String(base64));
+            }
+
+            // Interleaved binary segment reference (used for larger payloads).
             if (reader.TokenType != JsonTokenType.StartObject)
-                throw new JsonException("Expected a binary reference object.");
+                throw new JsonException("Expected a binary reference object or a Base64 string.");
 
             if (!reader.Read() || reader.TokenType != JsonTokenType.PropertyName ||
                 !reader.ValueTextEquals("$binary"u8))
