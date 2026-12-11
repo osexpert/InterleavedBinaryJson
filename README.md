@@ -35,6 +35,11 @@ J | ... {"$binary":2}}
 E
 ```
 
+Raw example:
+<pre>BdÅµrðZ¿à¬‡CÕ¥6á/˜jÐ¨ûWJÂk\j~1áõ+u¢!®ï:ÔJ—t¹¯²a¨÷'	J{"$binary":1}E</pre>
+
+Byte arrays less then 50 bytes are ignored and serialized as default (base64). The breaking point for saving is around 50 bytes, as a binary segment has some overhead.
+
 JSON segments are concatenated by the read stream. Binary segments are consumed by that stream and registered by ID before the following JSON bytes are made available to `System.Text.Json`.
 
 The IDs start at 1 for each message. Every occurrence gets a new ID; there is no deduplication.
