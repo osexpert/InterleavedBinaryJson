@@ -39,8 +39,13 @@ public sealed class TestBinaryTypes
     [TestMethod]
     public void Serialize_Deserialize_Dyn_RoundTrip_moreThan100()
     {
+#if NET8_0_OR_GREATER
         var org = RandomNumberGenerator.GetBytes(123);
-        dynamic original = org;
+#else
+		var org = new byte[123];
+		RandomNumberGenerator.Fill(org);
+#endif
+		dynamic original = org;
         using var stream = new MemoryStream();
         InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
@@ -50,8 +55,13 @@ public sealed class TestBinaryTypes
     [TestMethod]
     public void Serialize_Deserialize_Dyn3_RoundTrip_moreThan100()
     {
+#if NET8_0_OR_GREATER
         var org = RandomNumberGenerator.GetBytes(100000);
-        dynamic original = org;
+#else
+		var org = new byte[123];
+		RandomNumberGenerator.Fill(org);
+#endif
+		dynamic original = org;
         using var stream = new MemoryStream();
         InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;

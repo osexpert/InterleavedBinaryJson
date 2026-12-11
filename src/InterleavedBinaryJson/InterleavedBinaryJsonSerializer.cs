@@ -21,8 +21,13 @@ public static class InterleavedBinaryJsonSerializer
         T value,
         JsonSerializerOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(destination);
-        if (!destination.CanWrite)
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(destination);
+#else
+		if (destination == null)
+			throw new ArgumentNullException(nameof(destination));
+#endif
+		if (!destination.CanWrite)
             throw new ArgumentException("The destination stream must be writable.", nameof(destination));
 
         var effectiveOptions = CreateOptions(options);
@@ -47,7 +52,12 @@ public static class InterleavedBinaryJsonSerializer
         Stream source,
         JsonSerializerOptions? options = null)
     {
-        ArgumentNullException.ThrowIfNull(source);
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(source);
+#else
+		if (source == null)
+			throw new ArgumentNullException(nameof(source));
+#endif
         if (!source.CanRead)
             throw new ArgumentException("The source stream must be readable.", nameof(source));
 
@@ -71,8 +81,13 @@ public static class InterleavedBinaryJsonSerializer
         JsonSerializerOptions? options = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(source);
-        if (!source.CanRead)
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(source);
+#else
+		if (source == null)
+			throw new ArgumentNullException(nameof(source));
+#endif
+		if (!source.CanRead)
             throw new ArgumentException("The source stream must be readable.", nameof(source));
 
         var effectiveOptions = CreateOptions(options);

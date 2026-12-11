@@ -4,6 +4,54 @@ using System.Text;
 
 namespace InterleavedBinaryJson.Tests;
 
+#if NET8_0_OR_GREATER
+#else
+
+public static class StreamExtensions
+{
+	public static void ReadExactly(this Stream stream, byte[] buffer, int offset, int count)
+	{
+		//ArgumentNullException.ThrowIfNull(stream);
+		//ArgumentNullException.ThrowIfNull(buffer);
+		//ArgumentOutOfRangeException.ThrowIfNegative(offset);
+		//ArgumentOutOfRangeException.ThrowIfNegative(count);
+		if (buffer.Length - offset < count)
+		{
+			throw new ArgumentException("Offset and length were out of bounds for the array.");
+		}
+
+		int totalRead = 0;
+		while (totalRead < count)
+		{
+			int read = stream.Read(buffer, offset + totalRead, count - totalRead);
+			if (read == 0)
+			{
+				throw new EndOfStreamException("Unable to read beyond the end of the stream.");
+			}
+			totalRead += read;
+		}
+	}
+
+	// Span<byte> overload (requires .NET Core 2.1+ / .NET Standard 2.1+)
+	public static void ReadExactly(this Stream stream, Span<byte> buffer)
+	{
+		//ArgumentNullException.ThrowIfNull(stream);
+
+		int totalRead = 0;
+		while (totalRead < buffer.Length)
+		{
+			int read = stream.Read(buffer.Slice(totalRead));
+			if (read == 0)
+			{
+				throw new EndOfStreamException("Unable to read beyond the end of the stream.");
+			}
+			totalRead += read;
+		}
+	}
+}
+#endif
+
+
 internal static class TestHelpers
 {
     public static string ExtractJson(byte[] wire)
@@ -45,8 +93,12 @@ internal static class TestHelpers
     public static int ReadInt32(Stream stream)
     {
         Span<byte> bytes = stackalloc byte[4];
+#if NET8_0_OR_GREATER
         stream.ReadExactly(bytes);
-        return System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes);
+#else
+		stream.Read(bytes);
+#endif
+		return System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes);
     }
 
     public static long ReadInt64(Stream stream)

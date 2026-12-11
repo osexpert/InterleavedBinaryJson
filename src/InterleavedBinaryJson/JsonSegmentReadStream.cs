@@ -37,14 +37,25 @@ internal sealed class JsonSegmentReadStream : Stream
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        ArgumentNullException.ThrowIfNull(buffer);
-        return Read(buffer.AsSpan(offset, count));
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(buffer);
+#else
+		if (buffer == null)
+			throw new ArgumentNullException(nameof(buffer));
+#endif
+		return Read(buffer.AsSpan(offset, count));
     }
 
     public override int Read(Span<byte> buffer)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (buffer.IsEmpty || _ended)
+#if NET8_0_OR_GREATER
+		ObjectDisposedException.ThrowIf(_disposed, this);
+#else
+		if (_disposed)
+			throw new ObjectDisposedException(nameof(JsonSegmentReadStream));
+#endif
+
+		if (buffer.IsEmpty || _ended)
             return 0;
 
         while (true)
@@ -88,8 +99,14 @@ internal sealed class JsonSegmentReadStream : Stream
         Memory<byte> buffer,
         CancellationToken cancellationToken = default)
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (buffer.IsEmpty || _ended)
+#if NET8_0_OR_GREATER
+		ObjectDisposedException.ThrowIf(_disposed, this);
+#else
+		if (_disposed)
+			throw new ObjectDisposedException(nameof(JsonSegmentReadStream));
+#endif
+
+		if (buffer.IsEmpty || _ended)
             return 0;
 
         while (true)
@@ -169,8 +186,12 @@ internal sealed class JsonSegmentReadStream : Stream
         if (length < 0 || length > int.MaxValue)
             throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
-        var payload = GC.AllocateUninitializedArray<byte>((int)length);
-        ReadExactly(_source, payload);
+#if NET8_0_OR_GREATER
+		var payload = GC.AllocateUninitializedArray<byte>((int)length);
+#else
+		var payload = new byte[(int)length];
+#endif
+		ReadExactly(_source, payload);
         _context.AddReadPayload(id, payload);
     }
 
@@ -182,8 +203,12 @@ internal sealed class JsonSegmentReadStream : Stream
         if (length < 0 || length > int.MaxValue)
             throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
-        var payload = GC.AllocateUninitializedArray<byte>((int)length);
-        await ReadExactlyAsync(_source, payload, cancellationToken).ConfigureAwait(false);
+#if NET8_0_OR_GREATER
+		var payload = GC.AllocateUninitializedArray<byte>((int)length);
+#else
+		var payload = new byte[(int)length];
+#endif
+		await ReadExactlyAsync(_source, payload, cancellationToken).ConfigureAwait(false);
         _context.AddReadPayload(id, payload);
     }
 

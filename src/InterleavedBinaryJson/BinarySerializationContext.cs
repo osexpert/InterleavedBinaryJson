@@ -76,8 +76,12 @@ internal sealed class BinarySerializationContext : IDisposable
     {
         if (_readPayloads is { Count: > 0 })
         {
-            var ids = string.Join(", ", _readPayloads.Keys.Order());
-            throw new InvalidDataException(
+#if NET8_0_OR_GREATER
+			var ids = string.Join(", ", _readPayloads.Keys.Order());
+#else
+			var ids = string.Join(", ", _readPayloads.Keys.OrderBy(k => k));
+#endif
+			throw new InvalidDataException(
                 $"The message contains binary segments that were not referenced by JSON: {ids}.");
         }
     }

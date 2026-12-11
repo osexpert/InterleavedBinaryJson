@@ -18,9 +18,14 @@ internal sealed class JsonSegmentBufferWriter : IBufferWriter<byte>
 
     public void Advance(int count)
     {
+#if NET8_0_OR_GREATER
         ObjectDisposedException.ThrowIf(_completed, this);
+#else
+		if (_completed)
+			throw new ObjectDisposedException(nameof(JsonSegmentBufferWriter));
+#endif
 
-        if (count < 0 || count > _buffer.Length)
+		if (count < 0 || count > _buffer.Length)
             throw new ArgumentOutOfRangeException(nameof(count));
 
         if (count == 0)
@@ -43,16 +48,27 @@ internal sealed class JsonSegmentBufferWriter : IBufferWriter<byte>
 
     public void Complete()
     {
-        ObjectDisposedException.ThrowIf(_completed, this);
-        SegmentProtocol.WriteEndSegment(_destination);
+#if NET8_0_OR_GREATER
+		ObjectDisposedException.ThrowIf(_completed, this);
+#else
+		if (_completed)
+			throw new ObjectDisposedException(nameof(JsonSegmentBufferWriter));
+#endif
+
+		SegmentProtocol.WriteEndSegment(_destination);
         _completed = true;
     }
 
     private void EnsureCapacity(int sizeHint)
     {
-        ObjectDisposedException.ThrowIf(_completed, this);
+#if NET8_0_OR_GREATER
+		ObjectDisposedException.ThrowIf(_completed, this);
+#else
+		if (_completed)
+			throw new ObjectDisposedException(nameof(JsonSegmentBufferWriter));
+#endif
 
-        if (sizeHint < 0)
+		if (sizeHint < 0)
             throw new ArgumentOutOfRangeException(nameof(sizeHint));
 
         var required = Math.Max(sizeHint, 1);
