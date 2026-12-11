@@ -24,9 +24,9 @@ public sealed class TestComplexObjects
             }
         };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Person>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Person>(stream)!;
         Assert.AreEqual(1, actual.Id);
         Assert.AreEqual("Alice", actual.Name);
         Assert.IsNotNull(actual.Address);
@@ -45,9 +45,9 @@ public sealed class TestComplexObjects
             Address = null!
         };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Person>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Person>(stream)!;
         Assert.AreEqual(2, actual.Id);
         Assert.AreEqual("Bob", actual.Name);
         Assert.IsNull(actual.Address);
@@ -66,9 +66,9 @@ public sealed class TestComplexObjects
             }
         };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Team>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Team>(stream)!;
         Assert.AreEqual("Developers", actual.Name);
         Assert.IsNotNull(actual.Members);
         Assert.AreEqual(2, actual.Members.Count);
@@ -83,9 +83,9 @@ public sealed class TestComplexObjects
     {
         var original = new Team { Name = "Empty", Members = new List<Person>() };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Team>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Team>(stream)!;
         Assert.AreEqual("Empty", actual.Name);
         Assert.IsNotNull(actual.Members);
         Assert.AreEqual(0, actual.Members.Count);
@@ -96,9 +96,9 @@ public sealed class TestComplexObjects
     {
         var original = new Team { Name = "NullList", Members = null! };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Team>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Team>(stream)!;
         Assert.AreEqual("NullList", actual.Name);
         Assert.IsNull(actual.Members);
     }
@@ -115,9 +115,9 @@ public sealed class TestComplexObjects
             }
         };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringDictionary>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringDictionary>(stream)!;
         Assert.IsNotNull(actual.Entries);
         Assert.AreEqual(2, actual.Entries!.Count);
         Assert.AreEqual("value1", actual.Entries!["key1"]);

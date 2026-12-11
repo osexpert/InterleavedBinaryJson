@@ -1,0 +1,47 @@
+﻿<Project>
+  <PropertyGroup>
+
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <LangVersion>Latest</LangVersion>
+    <NoWarn>1701;1702;1591;1573</NoWarn>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+<!--
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>$(MSBuildThisFileDirectory)\keypair.key</AssemblyOriginatorKeyFile>
+    -->
+    <RepoRootPath>$(MSBuildThisFileDirectory)</RepoRootPath>
+    <PackageOutputPath>$(RepoRootPath)bin\Packages\$(Configuration)\NuGet\</PackageOutputPath>
+
+    <PackageProjectUrl>https://github.com/osexpert/InterleavedBinaryJson</PackageProjectUrl>
+    <PackageLicenseUrl></PackageLicenseUrl>
+    <RepositoryUrl>https://github.com/osexpert/InterleavedBinaryJson.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes></PackageReleaseNotes>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Company>osexpert</Company>      
+    <PackageReleaseNotes>See https://github.com/osexpert/InterleavedBinaryJson/blob/main/CHANGELOG.md for details</PackageReleaseNotes>
+    
+    <VersionPrefix>0.0.1</VersionPrefix>
+    <PackageTags>json binary stream serialization</PackageTags>
+    <Description>A serializer that writes JSON and binary payloads as interleaved stream segments.</Description>
+		        
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+		              
+<!--
+
+
+    
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols Condition=" '$(DebugType)' != 'embedded' ">true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    
+    -->
+    
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="$(RepoRootPath)README.md" Pack="true" PackagePath="\"/>
+  </ItemGroup>
+    
+</Project>
+

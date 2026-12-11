@@ -14,9 +14,9 @@ public sealed class TestGuidDateTimeNull
         var guid = Guid.NewGuid();
         var original = new GuidWrapper { Value = guid };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<GuidWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<GuidWrapper>(stream)!;
         Assert.AreEqual(guid, actual.Value);
     }
 
@@ -26,9 +26,9 @@ public sealed class TestGuidDateTimeNull
         var date = new DateTime(2024, 6, 15, 14, 30, 45, DateTimeKind.Utc);
         var original = new DateTimeWrapper { Value = date };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<DateTimeWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<DateTimeWrapper>(stream)!;
         Assert.AreEqual(date, actual.Value);
         Assert.AreEqual(DateTimeKind.Utc, actual.Value.Kind);
     }
@@ -39,9 +39,9 @@ public sealed class TestGuidDateTimeNull
         var date = new DateTime(2024, 6, 15, 14, 30, 45, DateTimeKind.Local);
         var original = new DateTimeWrapper { Value = date };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<DateTimeWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<DateTimeWrapper>(stream)!;
         Assert.AreEqual(date, actual.Value);
         Assert.AreEqual(DateTimeKind.Local, actual.Value.Kind);
     }
@@ -50,9 +50,9 @@ public sealed class TestGuidDateTimeNull
     public void Serialize_Deserialize_TopLevelNull_RoundTrip()
     {
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, (Person?)null);
+        InterleavedBinaryJsonSerializer.Serialize(stream, (Person?)null);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<Person?>(stream);
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<Person?>(stream);
         Assert.IsNull(actual);
     }
 

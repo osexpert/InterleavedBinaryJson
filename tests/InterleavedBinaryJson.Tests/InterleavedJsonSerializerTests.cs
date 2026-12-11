@@ -1,11 +1,13 @@
-using System.Text;
+using System;
+using System.IO;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using InterleavedBinaryJson;
 
 namespace InterleavedBinaryJson.Tests;
 
 [TestClass]
-public sealed class InterleavedJsonSerializerTests
+public sealed class InterleavedBinaryJsonSerializerTests
 {
     [TestMethod]
     public void RoundTripsAllSupportedBinaryTypes()
@@ -21,10 +23,10 @@ public sealed class InterleavedJsonSerializerTests
         };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 
-        var actual = InterleavedJsonSerializer.Deserialize<TestPayload>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<TestPayload>(stream)!;
 
         Assert.AreEqual(original.Name, actual.Name);
         CollectionAssert.AreEqual(original.Bytes, actual.Bytes);
@@ -44,17 +46,17 @@ public sealed class InterleavedJsonSerializerTests
         };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
-        var json = ExtractJson(wire);
+        var json = TestHelpers.ExtractJson(wire);
 
         Assert.IsTrue(json.Contains("\"NullBytes\":null", StringComparison.Ordinal));
         // Empty array (0 bytes < 100) is serialized as inline Base64, not $binary
         Assert.IsTrue(json.Contains("\"EmptyBytes\":\"\"", StringComparison.Ordinal));
 
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<NullablePayload>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
 
         Assert.IsNull(actual.NullBytes);
         Assert.IsNotNull(actual.EmptyBytes);
@@ -71,11 +73,11 @@ public sealed class InterleavedJsonSerializerTests
         };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
         // Verify no $binary segment was written for the empty array
-        var json = ExtractJson(wire);
+        var json = TestHelpers.ExtractJson(wire);
         Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
             "Empty array should not produce a $binary segment");
     }
@@ -91,15 +93,15 @@ public sealed class InterleavedJsonSerializerTests
         };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
-        var json = ExtractJson(wire);
+        var json = TestHelpers.ExtractJson(wire);
         Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
             "Large array should produce a $binary segment");
 
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<NullablePayload>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
         Assert.IsNotNull(actual.EmptyBytes);
         Assert.AreEqual(100, actual.EmptyBytes.Length);
     }
@@ -111,10 +113,10 @@ public sealed class InterleavedJsonSerializerTests
         var original = new RepeatedPayload { First = small, Second = small };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
-        var json = ExtractJson(wire);
+        var json = TestHelpers.ExtractJson(wire);
         // Both small arrays use inline Base64, no $binary segments
         Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
             "Small arrays should not produce $binary segments");
@@ -122,7 +124,7 @@ public sealed class InterleavedJsonSerializerTests
         Assert.IsTrue(json.Contains("\"Second\":\"AQID\"", StringComparison.Ordinal));
 
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
         CollectionAssert.AreEqual(small, actual.First);
         CollectionAssert.AreEqual(small, actual.Second);
         Assert.AreNotSame(actual.First, actual.Second);
@@ -135,14 +137,14 @@ public sealed class InterleavedJsonSerializerTests
         var original = new RepeatedPayload { First = shared, Second = shared };
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
 
-        var json = ExtractJson(stream.ToArray());
+        var json = TestHelpers.ExtractJson(stream.ToArray());
         Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
             "Large arrays should produce $binary segments");
 
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
         CollectionAssert.AreEqual(shared, actual.First);
         CollectionAssert.AreEqual(shared, actual.Second);
         Assert.AreNotSame(actual.First, actual.Second);
@@ -153,10 +155,10 @@ public sealed class InterleavedJsonSerializerTests
     {
         var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5] };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 
-        var actual = await InterleavedJsonSerializer.DeserializeAsync<TestPayload>(stream);
+        var actual = await InterleavedBinaryJsonSerializer.DeserializeAsync<TestPayload>(stream);
 
         Assert.AreEqual(original.Name, actual!.Name);
         CollectionAssert.AreEqual(original.Bytes, actual.Bytes);
@@ -168,82 +170,10 @@ public sealed class InterleavedJsonSerializerTests
         byte[] original = [9, 8, 7];
 
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 
-        var actual = InterleavedJsonSerializer.Deserialize<byte[]>(stream);
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<byte[]>(stream);
         CollectionAssert.AreEqual(original, actual);
-    }
-
-    private static string ExtractJson(byte[] wire)
-    {
-        using var input = new MemoryStream(wire);
-        using var output = new MemoryStream();
-
-        while (true)
-        {
-            var type = input.ReadByte();
-            if (type < 0)
-                throw new EndOfStreamException();
-
-            if (type == 'E')
-                break;
-
-            if (type == 'J')
-            {
-                var length = ReadInt32(input);
-                var bytes = new byte[length];
-                input.ReadExactly(bytes);
-                output.Write(bytes);
-            }
-            else if (type == 'B')
-            {
-                _ = ReadInt32(input); // ID
-                var length = ReadInt64(input);
-                input.Position += length;
-            }
-            else
-            {
-                throw new InvalidDataException($"Unexpected segment type {type}.");
-            }
-        }
-
-        return Encoding.UTF8.GetString(output.ToArray());
-    }
-
-    private static int ReadInt32(Stream stream)
-    {
-        Span<byte> bytes = stackalloc byte[4];
-        stream.ReadExactly(bytes);
-        return System.Buffers.Binary.BinaryPrimitives.ReadInt32BigEndian(bytes);
-    }
-
-    private static long ReadInt64(Stream stream)
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        stream.ReadExactly(bytes);
-        return System.Buffers.Binary.BinaryPrimitives.ReadInt64BigEndian(bytes);
-    }
-
-    private sealed class TestPayload
-    {
-        public string? Name { get; set; }
-        public byte[] Bytes { get; set; } = [];
-        public Memory<byte> Mutable { get; set; }
-        public ReadOnlyMemory<byte> ReadOnly { get; set; }
-        public ArraySegment<byte> Segment { get; set; }
-        public BinaryData Data { get; set; } = BinaryData.FromBytes([]);
-    }
-
-    private sealed class NullablePayload
-    {
-        public byte[]? NullBytes { get; set; }
-        public byte[]? EmptyBytes { get; set; }
-    }
-
-    private sealed class RepeatedPayload
-    {
-        public byte[] First { get; set; } = [];
-        public byte[] Second { get; set; } = [];
     }
 }

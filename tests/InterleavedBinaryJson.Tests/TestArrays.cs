@@ -13,9 +13,9 @@ public sealed class TestArrays
     {
         var original = new IntArrayWrapper { Value = new[] { 1, 2, 3, 4, 5 } };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 5 }, actual.Value);
     }
 
@@ -24,9 +24,9 @@ public sealed class TestArrays
     {
         var original = new IntArrayWrapper { Value = Array.Empty<int>() };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
         Assert.IsNotNull(actual.Value);
         Assert.AreEqual(0, actual.Value.Length);
     }
@@ -36,9 +36,9 @@ public sealed class TestArrays
     {
         var original = new IntArrayWrapper { Value = null! };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntArrayWrapper>(stream)!;
         Assert.IsNull(actual.Value);
     }
 
@@ -47,9 +47,9 @@ public sealed class TestArrays
     {
         var original = new StringArrayWrapper { Value = new[] { "a", "b", "c" } };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new[] { "a", "b", "c" }, actual.Value);
     }
 

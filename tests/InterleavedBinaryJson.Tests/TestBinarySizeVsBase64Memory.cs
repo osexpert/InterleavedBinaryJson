@@ -12,7 +12,7 @@ public sealed class TestBinarySizeVsBase64Memory
     private static byte[] InterleavedRoundTripBytes<T>(T value)
     {
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, value);
+        InterleavedBinaryJsonSerializer.Serialize(stream, value);
         return stream.ToArray();
     }
 
@@ -29,7 +29,7 @@ public sealed class TestBinarySizeVsBase64Memory
         var data = new MemoryByteWrapper { Value = new Memory<byte>(Array.Empty<byte>()) };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
         Assert.AreEqual(0, actual.Value.Length);
     }
 
@@ -39,7 +39,7 @@ public sealed class TestBinarySizeVsBase64Memory
         var data = new MemoryByteWrapper { Value = new Memory<byte>(new byte[] { 42 }) };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 42 }, actual.Value.ToArray());
     }
 

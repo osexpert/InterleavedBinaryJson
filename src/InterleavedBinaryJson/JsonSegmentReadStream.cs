@@ -1,0 +1,275 @@
+using System;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+
+namespace InterleavedBinaryJson;
+
+/// <summary>
+/// Reads only JSON bytes from the framed stream. Binary frames are consumed and registered
+/// before the following JSON bytes are exposed to System.Text.Json.
+/// </summary>
+internal sealed class JsonSegmentReadStream : Stream
+{
+    private readonly Stream _source;
+    private readonly BinarySerializationContext _context;
+    private long _jsonBytesRemaining;
+    private bool _ended;
+    private bool _disposed;
+
+    public JsonSegmentReadStream(Stream source, BinarySerializationContext context)
+    {
+        _source = source;
+        _context = context;
+    }
+
+    public override bool CanRead => !_disposed;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
+    }
+
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        ArgumentNullException.ThrowIfNull(buffer);
+        return Read(buffer.AsSpan(offset, count));
+    }
+
+    public override int Read(Span<byte> buffer)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (buffer.IsEmpty || _ended)
+            return 0;
+
+        while (true)
+        {
+            if (_jsonBytesRemaining > 0)
+            {
+                var count = (int)Math.Min(buffer.Length, _jsonBytesRemaining);
+                var read = _source.Read(buffer[..count]);
+                if (read == 0)
+                    throw new EndOfStreamException("Unexpected end of JSON segment.");
+
+                _jsonBytesRemaining -= read;
+                return read;
+            }
+
+            var segmentType = ReadRequiredByte();
+            switch (segmentType)
+            {
+                case SegmentProtocol.JsonSegment:
+                    _jsonBytesRemaining = ReadInt32Length();
+                    if (_jsonBytesRemaining == 0)
+                        continue;
+                    break;
+
+                case SegmentProtocol.BinarySegment:
+                    ReadBinarySegment();
+                    continue;
+
+                case SegmentProtocol.EndSegment:
+                    _ended = true;
+                    return 0;
+
+                default:
+                    throw new InvalidDataException(
+                        $"Unknown interleaved segment type: 0x{segmentType:X2}.");
+            }
+        }
+    }
+
+    public override async ValueTask<int> ReadAsync(
+        Memory<byte> buffer,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (buffer.IsEmpty || _ended)
+            return 0;
+
+        while (true)
+        {
+            if (_jsonBytesRemaining > 0)
+            {
+                var count = (int)Math.Min(buffer.Length, _jsonBytesRemaining);
+                var read = await _source.ReadAsync(buffer[..count], cancellationToken)
+                    .ConfigureAwait(false);
+
+                if (read == 0)
+                    throw new EndOfStreamException("Unexpected end of JSON segment.");
+
+                _jsonBytesRemaining -= read;
+                return read;
+            }
+
+            var segmentType = await ReadRequiredByteAsync(cancellationToken).ConfigureAwait(false);
+            switch (segmentType)
+            {
+                case SegmentProtocol.JsonSegment:
+                    _jsonBytesRemaining = await ReadInt32LengthAsync(cancellationToken)
+                        .ConfigureAwait(false);
+                    if (_jsonBytesRemaining == 0)
+                        continue;
+                    break;
+
+                case SegmentProtocol.BinarySegment:
+                    await ReadBinarySegmentAsync(cancellationToken).ConfigureAwait(false);
+                    continue;
+
+                case SegmentProtocol.EndSegment:
+                    _ended = true;
+                    return 0;
+
+                default:
+                    throw new InvalidDataException(
+                        $"Unknown interleaved segment type: 0x{segmentType:X2}.");
+            }
+        }
+    }
+
+    public void DrainToEnd()
+    {
+        Span<byte> scratch = stackalloc byte[4096];
+        while (Read(scratch) != 0)
+        {
+            // Drain trailing JSON whitespace and any binary frames after the root value.
+        }
+    }
+
+    public async ValueTask DrainToEndAsync(CancellationToken cancellationToken)
+    {
+        var scratch = new byte[4096];
+        while (await ReadAsync(scratch, cancellationToken).ConfigureAwait(false) != 0)
+        {
+            // Drain trailing JSON whitespace and any binary frames after the root value.
+        }
+    }
+
+    public override void Flush() { }
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        _disposed = true;
+        base.Dispose(disposing);
+    }
+
+    private void ReadBinarySegment()
+    {
+        var id = ReadInt32();
+        var length = ReadInt64();
+
+        if (length < 0 || length > int.MaxValue)
+            throw new InvalidDataException($"Unsupported binary payload length: {length}.");
+
+        var payload = GC.AllocateUninitializedArray<byte>((int)length);
+        ReadExactly(_source, payload);
+        _context.AddReadPayload(id, payload);
+    }
+
+    private async ValueTask ReadBinarySegmentAsync(CancellationToken cancellationToken)
+    {
+        var id = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        var length = await ReadInt64Async(cancellationToken).ConfigureAwait(false);
+
+        if (length < 0 || length > int.MaxValue)
+            throw new InvalidDataException($"Unsupported binary payload length: {length}.");
+
+        var payload = GC.AllocateUninitializedArray<byte>((int)length);
+        await ReadExactlyAsync(_source, payload, cancellationToken).ConfigureAwait(false);
+        _context.AddReadPayload(id, payload);
+    }
+
+    private byte ReadRequiredByte()
+    {
+        var value = _source.ReadByte();
+        return value < 0
+            ? throw new EndOfStreamException("Unexpected end of interleaved message.")
+            : (byte)value;
+    }
+
+    private async ValueTask<byte> ReadRequiredByteAsync(CancellationToken cancellationToken)
+    {
+        var one = new byte[1];
+        var read = await _source.ReadAsync(one, cancellationToken).ConfigureAwait(false);
+        if (read == 0)
+            throw new EndOfStreamException("Unexpected end of interleaved message.");
+        return one[0];
+    }
+
+    private int ReadInt32()
+    {
+        Span<byte> bytes = stackalloc byte[4];
+        ReadExactly(_source, bytes);
+        return BinaryPrimitives.ReadInt32BigEndian(bytes);
+    }
+
+    private long ReadInt64()
+    {
+        Span<byte> bytes = stackalloc byte[8];
+        ReadExactly(_source, bytes);
+        return BinaryPrimitives.ReadInt64BigEndian(bytes);
+    }
+
+    private async ValueTask<int> ReadInt32Async(CancellationToken cancellationToken)
+    {
+        var bytes = new byte[4];
+        await ReadExactlyAsync(_source, bytes, cancellationToken).ConfigureAwait(false);
+        return BinaryPrimitives.ReadInt32BigEndian(bytes);
+    }
+
+    private async ValueTask<long> ReadInt64Async(CancellationToken cancellationToken)
+    {
+        var bytes = new byte[8];
+        await ReadExactlyAsync(_source, bytes, cancellationToken).ConfigureAwait(false);
+        return BinaryPrimitives.ReadInt64BigEndian(bytes);
+    }
+
+    private int ReadInt32Length()
+    {
+        var length = ReadInt32();
+        if (length < 0)
+            throw new InvalidDataException($"Invalid JSON segment length: {length}.");
+        return length;
+    }
+
+    private async ValueTask<int> ReadInt32LengthAsync(CancellationToken cancellationToken)
+    {
+        var length = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
+        if (length < 0)
+            throw new InvalidDataException($"Invalid JSON segment length: {length}.");
+        return length;
+    }
+
+    private static void ReadExactly(Stream stream, Span<byte> buffer)
+    {
+        while (!buffer.IsEmpty)
+        {
+            var read = stream.Read(buffer);
+            if (read == 0)
+                throw new EndOfStreamException();
+            buffer = buffer[read..];
+        }
+    }
+
+    private static async ValueTask ReadExactlyAsync(
+        Stream stream,
+        Memory<byte> buffer,
+        CancellationToken cancellationToken)
+    {
+        while (!buffer.IsEmpty)
+        {
+            var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            if (read == 0)
+                throw new EndOfStreamException();
+            buffer = buffer[read..];
+        }
+    }
+}

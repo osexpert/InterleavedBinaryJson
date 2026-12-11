@@ -1,0 +1,108 @@
+﻿using System.Buffers;
+using System.Buffers.Binary;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+
+namespace InterleavedBinaryJson;
+
+/// <summary>
+/// Serializes JSON and binary payloads as interleaved, framed segments.
+/// The supplied streams remain open.
+/// </summary>
+public static class InterleavedBinaryJsonSerializer
+{
+    /// <summary>
+    /// Serializes a value to the interleaved wire format.
+    /// This method is synchronous because System.Text.Json converters are synchronous.
+    /// </summary>
+    public static void Serialize<T>(
+        Stream destination,
+        T value,
+        JsonSerializerOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite)
+            throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+
+        var effectiveOptions = CreateOptions(options);
+
+        using var context = BinarySerializationContext.BeginWrite(destination);
+        var output = new JsonSegmentBufferWriter(destination);
+
+        using (var writer = new Utf8JsonWriter(output, CreateWriterOptions(effectiveOptions)))
+        {
+            JsonSerializer.Serialize(writer, value, effectiveOptions);
+            writer.Flush();
+        }
+
+        output.Complete();
+    }
+
+    /// <summary>
+    /// Deserializes one interleaved message from the source stream.
+    /// The supplied stream remains open.
+    /// </summary>
+    public static T? Deserialize<T>(
+        Stream source,
+        JsonSerializerOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead)
+            throw new ArgumentException("The source stream must be readable.", nameof(source));
+
+        var effectiveOptions = CreateOptions(options);
+
+        using var context = BinarySerializationContext.BeginRead();
+        using var jsonStream = new JsonSegmentReadStream(source, context);
+
+        var result = JsonSerializer.Deserialize<T>(jsonStream, effectiveOptions);
+
+        jsonStream.DrainToEnd();
+        context.EnsureAllBinaryReferencesConsumed();
+        return result;
+    }
+
+    /// <summary>
+    /// Asynchronously deserializes one interleaved message.
+    /// </summary>
+    public static async ValueTask<T?> DeserializeAsync<T>(
+        Stream source,
+        JsonSerializerOptions? options = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead)
+            throw new ArgumentException("The source stream must be readable.", nameof(source));
+
+        var effectiveOptions = CreateOptions(options);
+
+        using var context = BinarySerializationContext.BeginRead();
+        using var jsonStream = new JsonSegmentReadStream(source, context);
+
+        var result = await JsonSerializer.DeserializeAsync<T>(
+            jsonStream, effectiveOptions, cancellationToken).ConfigureAwait(false);
+
+        await jsonStream.DrainToEndAsync(cancellationToken).ConfigureAwait(false);
+        context.EnsureAllBinaryReferencesConsumed();
+        return result;
+    }
+
+    private static JsonSerializerOptions CreateOptions(JsonSerializerOptions? options)
+    {
+        var result = options is null
+            ? new JsonSerializerOptions()
+            : new JsonSerializerOptions(options);
+
+        // Put this first so these types cannot be handled by an earlier converter.
+        result.Converters.Insert(0, new BinaryJsonConverterFactory());
+        return result;
+    }
+
+    private static JsonWriterOptions CreateWriterOptions(JsonSerializerOptions options) => new()
+    {
+        Indented = options.WriteIndented,
+        Encoder = options.Encoder,
+        MaxDepth = options.MaxDepth
+    };
+}

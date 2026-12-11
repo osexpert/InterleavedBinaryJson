@@ -13,9 +13,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new BoolWrapper { Value = true };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<BoolWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<BoolWrapper>(stream)!;
         Assert.IsTrue(actual.Value);
     }
 
@@ -24,9 +24,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new BoolWrapper { Value = false };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<BoolWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<BoolWrapper>(stream)!;
         Assert.IsFalse(actual.Value);
     }
 
@@ -35,9 +35,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new DecimalWrapper { Value = 123.45m };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<DecimalWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<DecimalWrapper>(stream)!;
         Assert.AreEqual(123.45m, actual.Value);
     }
 
@@ -46,9 +46,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new DecimalWrapper { Value = decimal.MaxValue };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<DecimalWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<DecimalWrapper>(stream)!;
         Assert.AreEqual(decimal.MaxValue, actual.Value);
     }
 
@@ -57,9 +57,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new StringWrapper { Value = "hello world" };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringWrapper>(stream)!;
         Assert.AreEqual("hello world", actual.Value);
     }
 
@@ -68,9 +68,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new StringWrapper { Value = "" };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringWrapper>(stream)!;
         Assert.AreEqual("", actual.Value);
     }
 
@@ -79,9 +79,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new StringWrapper { Value = null! };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringWrapper>(stream)!;
         Assert.IsNull(actual.Value);
     }
 
@@ -90,9 +90,9 @@ public sealed class TestBoolDecimalString
     {
         var original = new StringWrapper { Value = "こんにちは 🎉 日本語" };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<StringWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<StringWrapper>(stream)!;
         Assert.AreEqual("こんにちは 🎉 日本語", actual.Value);
     }
 

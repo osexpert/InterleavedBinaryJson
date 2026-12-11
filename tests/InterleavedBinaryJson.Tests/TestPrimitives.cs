@@ -14,9 +14,9 @@ public sealed class TestPrimitives
     {
         var original = new IntWrapper { Value = 42 };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntWrapper>(stream)!;
         Assert.AreEqual(42, actual.Value);
     }
 
@@ -25,9 +25,9 @@ public sealed class TestPrimitives
     {
         var original = new IntWrapper { Value = -12345 };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntWrapper>(stream)!;
         Assert.AreEqual(-12345, actual.Value);
     }
 
@@ -36,9 +36,9 @@ public sealed class TestPrimitives
     {
         var original = new IntWrapper { Value = 0 };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntWrapper>(stream)!;
         Assert.AreEqual(0, actual.Value);
     }
 
@@ -47,9 +47,9 @@ public sealed class TestPrimitives
     {
         var original = new IntWrapper { Value = int.MaxValue };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntWrapper>(stream)!;
         Assert.AreEqual(int.MaxValue, actual.Value);
     }
 
@@ -58,9 +58,9 @@ public sealed class TestPrimitives
     {
         var original = new IntWrapper { Value = int.MinValue };
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, original);
+        InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedJsonSerializer.Deserialize<IntWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<IntWrapper>(stream)!;
         Assert.AreEqual(int.MinValue, actual.Value);
     }
 

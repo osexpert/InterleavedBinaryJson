@@ -12,7 +12,7 @@ public sealed class TestBinarySizeVsBase64
     private static byte[] InterleavedRoundTripBytes<T>(T value)
     {
         using var stream = new MemoryStream();
-        InterleavedJsonSerializer.Serialize(stream, value);
+        InterleavedBinaryJsonSerializer.Serialize(stream, value);
         return stream.ToArray();
     }
 
@@ -29,7 +29,7 @@ public sealed class TestBinarySizeVsBase64
         var data = new ByteArrayWrapper { Value = Array.Empty<byte>() };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         Assert.IsNotNull(actual.Value);
         Assert.AreEqual(0, actual.Value.Length);
     }
@@ -40,7 +40,7 @@ public sealed class TestBinarySizeVsBase64
         var data = new ByteArrayWrapper { Value = new byte[] { 42 } };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 42 }, actual.Value);
     }
 
@@ -50,7 +50,7 @@ public sealed class TestBinarySizeVsBase64
         var data = new ByteArrayWrapper { Value = new byte[] { 1, 2, 3 } };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, actual.Value);
     }
 
@@ -60,7 +60,7 @@ public sealed class TestBinarySizeVsBase64
         var data = new ByteArrayWrapper { Value = new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 } };
         var interleaved = InterleavedRoundTripBytes(data);
         using var stream = new MemoryStream(interleaved);
-        var actual = InterleavedJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, actual.Value);
     }
 

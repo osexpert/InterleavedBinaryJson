@@ -1,6 +1,6 @@
 # InterleavedBinaryJson
 
-A prototype serializer for .NET 10 that writes JSON and binary payloads as interleaved stream segments.
+A serializer that writes JSON and binary payloads as interleaved stream segments.
 
 ## API
 
@@ -65,13 +65,5 @@ This is an explicit list of CLR types, not a universal hook into every custom co
 
 - Serialization is synchronous. `JsonConverter.Write` is synchronous, so it cannot `await` writes to the destination stream. Async deserialization is supported.
 - The current reader allocates each binary payload as a `byte[]`, which is required for `byte[]` results and convenient for the other supported types.
-- Add configurable maximum JSON/binary segment sizes before accepting untrusted streams.
 - The format is a custom binary protocol, not JSON by itself. Both ends must use this serializer.
 - A failed serialization can leave a partial message without an `E` terminator.
-- This is a starter implementation; run the included MSTest suite and review it against your exact runtime/options before production use.
-
-## Tests
-
-```bash
-dotnet test
-```
