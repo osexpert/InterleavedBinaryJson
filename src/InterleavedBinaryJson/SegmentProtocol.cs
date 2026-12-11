@@ -1,12 +1,11 @@
-using System.Buffers.Binary;
 using System.IO;
 
 namespace InterleavedBinaryJson;
 
 /// <summary>
-/// Wire format:
-/// J + Int32BE(json byte count) + JSON bytes
-/// B + Int32BE(id) + Int64BE(binary byte count) + binary bytes
+/// Wire format using 7-bit varint encoding:
+/// J + Varint(json byte count) + JSON bytes
+/// B + Varint(id) + Varint(binary byte count) + binary bytes
 /// E
 /// </summary>
 internal static class SegmentProtocol
@@ -21,31 +20,27 @@ internal static class SegmentProtocol
             throw new InvalidDataException("JSON segment is too large.");
 
         stream.WriteByte(JsonSegment);
-        WriteInt32(stream, json.Length);
+
+        Span<byte> lengthBuffer = stackalloc byte[Varint.MaxBytes];
+        var lengthWritten = Varint.WriteInt32(lengthBuffer, json.Length);
+        stream.Write(lengthBuffer[..lengthWritten]);
         stream.Write(json);
     }
 
     public static void WriteBinarySegment(Stream stream, int id, ReadOnlySpan<byte> payload)
     {
         stream.WriteByte(BinarySegment);
-        WriteInt32(stream, id);
-        WriteInt64(stream, payload.Length);
+
+        Span<byte> idBuffer = stackalloc byte[Varint.MaxBytes];
+        var idWritten = Varint.WriteInt32(idBuffer, id);
+        stream.Write(idBuffer[..idWritten]);
+
+        Span<byte> lengthBuffer = stackalloc byte[Varint.MaxBytes];
+        var lengthWritten = Varint.WriteInt64(lengthBuffer, payload.Length);
+        stream.Write(lengthBuffer[..lengthWritten]);
+
         stream.Write(payload);
     }
 
     public static void WriteEndSegment(Stream stream) => stream.WriteByte(EndSegment);
-
-    private static void WriteInt32(Stream stream, int value)
-    {
-        Span<byte> bytes = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(bytes, value);
-        stream.Write(bytes);
-    }
-
-    private static void WriteInt64(Stream stream, long value)
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        BinaryPrimitives.WriteInt64BigEndian(bytes, value);
-        stream.Write(bytes);
-    }
 }

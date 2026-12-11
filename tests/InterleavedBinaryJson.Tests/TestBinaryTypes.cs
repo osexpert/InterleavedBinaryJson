@@ -56,16 +56,16 @@ public sealed class TestBinaryTypes
     public void Serialize_Deserialize_Dyn3_RoundTrip_moreThan100()
     {
 #if NET8_0_OR_GREATER
-        var org = RandomNumberGenerator.GetBytes(100000);
+        var org = RandomNumberGenerator.GetBytes(50); // 49 = 74, 50 = 69
 #else
-		var org = new byte[123];
+		var org = new byte[60];
 		RandomNumberGenerator.Fill(org);
 #endif
-		dynamic original = org;
+		dynamic original = org;// new byte[] { 42 };// org;
         using var stream = new MemoryStream();
         InterleavedBinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-
+		//File.WriteAllBytes(@"d:\test.json", stream.ToArray());
 
         
         using var stream2 = new MemoryStream();

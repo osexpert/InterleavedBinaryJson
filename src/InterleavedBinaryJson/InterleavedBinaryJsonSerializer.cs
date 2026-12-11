@@ -103,7 +103,68 @@ public static class InterleavedBinaryJsonSerializer
         return result;
     }
 
-    private static JsonSerializerOptions CreateOptions(JsonSerializerOptions? options)
+	/// <summary>
+	/// Deserializes one interleaved message from the source stream.
+	/// The supplied stream remains open.
+	/// </summary>
+	public static object? Deserialize(
+		Stream source,
+		Type returnType,
+		JsonSerializerOptions? options = null)
+	{
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(source);
+#else
+		if (source == null)
+			throw new ArgumentNullException(nameof(source));
+#endif
+		if (!source.CanRead)
+			throw new ArgumentException("The source stream must be readable.", nameof(source));
+
+		var effectiveOptions = CreateOptions(options);
+
+		using var context = BinarySerializationContext.BeginRead();
+		using var jsonStream = new JsonSegmentReadStream(source, context);
+
+		var result = JsonSerializer.Deserialize(jsonStream, returnType, effectiveOptions);
+
+		jsonStream.DrainToEnd();
+		context.EnsureAllBinaryReferencesConsumed();
+		return result;
+	}
+
+	/// <summary>
+	/// Asynchronously deserializes one interleaved message.
+	/// </summary>
+	public static async ValueTask<object?> DeserializeAsync(
+		Stream source,
+		Type returnType,
+		JsonSerializerOptions? options = null,
+		CancellationToken cancellationToken = default)
+	{
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(source);
+#else
+		if (source == null)
+			throw new ArgumentNullException(nameof(source));
+#endif
+		if (!source.CanRead)
+			throw new ArgumentException("The source stream must be readable.", nameof(source));
+
+		var effectiveOptions = CreateOptions(options);
+
+		using var context = BinarySerializationContext.BeginRead();
+		using var jsonStream = new JsonSegmentReadStream(source, context);
+
+		var result = await JsonSerializer.DeserializeAsync(
+			jsonStream, returnType, effectiveOptions, cancellationToken).ConfigureAwait(false);
+
+		await jsonStream.DrainToEndAsync(cancellationToken).ConfigureAwait(false);
+		context.EnsureAllBinaryReferencesConsumed();
+		return result;
+	}
+	
+	private static JsonSerializerOptions CreateOptions(JsonSerializerOptions? options)
     {
         var result = options is null
             ? new JsonSerializerOptions()

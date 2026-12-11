@@ -16,12 +16,12 @@ The stream is left open. Serialization is currently synchronous; see limitations
 
 ## Wire format
 
-All integers are big-endian.
+All integers are 7bit VarInt.
 
 | Segment | Layout |
 |---|---|
-| JSON (`J`) | `J` + `Int32 JSON length` + JSON UTF-8 bytes |
-| Binary (`B`) | `B` + `Int32 ID` + `Int64 payload length` + payload bytes |
+| JSON (`J`) | `J` + `VarInt UInt32 JSON length` + JSON UTF-8 bytes |
+| Binary (`B`) | `B` + `VarInt UInt32 ID` + `VarInt UInt64 payload length` + payload bytes |
 | End (`E`) | `E` |
 
 A typical message can look like:

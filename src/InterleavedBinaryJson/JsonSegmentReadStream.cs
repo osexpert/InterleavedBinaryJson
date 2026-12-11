@@ -191,8 +191,8 @@ internal sealed class JsonSegmentReadStream : Stream
 #else
 		var payload = new byte[(int)length];
 #endif
-		ReadExactly(_source, payload);
-        _context.AddReadPayload(id, payload);
+		_source.ReadExactly(payload);
+		_context.AddReadPayload(id, payload);
     }
 
     private async ValueTask ReadBinarySegmentAsync(CancellationToken cancellationToken)
@@ -208,7 +208,7 @@ internal sealed class JsonSegmentReadStream : Stream
 #else
 		var payload = new byte[(int)length];
 #endif
-		await ReadExactlyAsync(_source, payload, cancellationToken).ConfigureAwait(false);
+		await _source.ReadExactlyAsync(payload, cancellationToken).ConfigureAwait(false);
         _context.AddReadPayload(id, payload);
     }
 
@@ -231,30 +231,28 @@ internal sealed class JsonSegmentReadStream : Stream
 
     private int ReadInt32()
     {
-        Span<byte> bytes = stackalloc byte[4];
-        ReadExactly(_source, bytes);
-        return BinaryPrimitives.ReadInt32BigEndian(bytes);
+		Span<byte> bytes = stackalloc byte[4];
+        ReadExactlyVarint(_source, bytes, out var bytesRead);
+        return Varint.ReadInt32(bytes, out _);
     }
 
     private long ReadInt64()
     {
-        Span<byte> bytes = stackalloc byte[8];
-        ReadExactly(_source, bytes);
-        return BinaryPrimitives.ReadInt64BigEndian(bytes);
+		Span<byte> bytes = stackalloc byte[8];
+        ReadExactlyVarint(_source, bytes, out var bytesRead);
+        return Varint.ReadInt64(bytes, out _);
     }
 
-    private async ValueTask<int> ReadInt32Async(CancellationToken cancellationToken)
+    private async Task<int> ReadInt32Async(CancellationToken cancellationToken)
     {
-        var bytes = new byte[4];
-        await ReadExactlyAsync(_source, bytes, cancellationToken).ConfigureAwait(false);
-        return BinaryPrimitives.ReadInt32BigEndian(bytes);
+        var (buffer, bytesRead) = await ReadExactlyVarintAsync(_source, cancellationToken).ConfigureAwait(false);
+        return Varint.ReadInt32(buffer, out _);
     }
 
-    private async ValueTask<long> ReadInt64Async(CancellationToken cancellationToken)
+    private async Task<long> ReadInt64Async(CancellationToken cancellationToken)
     {
-        var bytes = new byte[8];
-        await ReadExactlyAsync(_source, bytes, cancellationToken).ConfigureAwait(false);
-        return BinaryPrimitives.ReadInt64BigEndian(bytes);
+        var (buffer, bytesRead) = await ReadExactlyVarintAsync(_source, cancellationToken).ConfigureAwait(false);
+        return Varint.ReadInt64(buffer, out _);
     }
 
     private int ReadInt32Length()
@@ -265,7 +263,7 @@ internal sealed class JsonSegmentReadStream : Stream
         return length;
     }
 
-    private async ValueTask<int> ReadInt32LengthAsync(CancellationToken cancellationToken)
+    private async Task<int> ReadInt32LengthAsync(CancellationToken cancellationToken)
     {
         var length = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
         if (length < 0)
@@ -273,28 +271,46 @@ internal sealed class JsonSegmentReadStream : Stream
         return length;
     }
 
-    private static void ReadExactly(Stream stream, Span<byte> buffer)
+    private static void ReadExactlyVarint(Stream stream, Span<byte> buffer, out int bytesRead)
     {
-        while (!buffer.IsEmpty)
+        bytesRead = 0;
+        while (bytesRead < buffer.Length)
         {
-            var read = stream.Read(buffer);
-            if (read == 0)
-                throw new EndOfStreamException();
-            buffer = buffer[read..];
+            var value = stream.ReadByte();
+            if (value < 0)
+                throw new EndOfStreamException("Incomplete varint.");
+
+            buffer[bytesRead++] = (byte)value;
+            if ((value & 0x80) == 0)
+                return;
         }
+
+        throw new FormatException("Varint is too long.");
     }
 
-    private static async ValueTask ReadExactlyAsync(
+    private static async Task<(byte[] Buffer, int BytesRead)> ReadExactlyVarintAsync(
         Stream stream,
-        Memory<byte> buffer,
         CancellationToken cancellationToken)
     {
-        while (!buffer.IsEmpty)
+        var buffer = new byte[Varint.MaxBytes];
+        var bytesRead = 0;
+        while (bytesRead < buffer.Length)
         {
-            var read = await stream.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
+            var one = new byte[1];
+            var read = await stream.ReadAsync(one, 0, 1, cancellationToken).ConfigureAwait(false);
             if (read == 0)
-                throw new EndOfStreamException();
-            buffer = buffer[read..];
+                throw new EndOfStreamException("Incomplete varint.");
+
+            buffer[bytesRead++] = one[0];
+            if ((one[0] & 0x80) == 0)
+                break;
         }
+
+        if (bytesRead == buffer.Length && (buffer[bytesRead - 1] & 0x80) != 0)
+            throw new FormatException("Varint is too long.");
+
+        return (buffer, bytesRead);
     }
+
+
 }

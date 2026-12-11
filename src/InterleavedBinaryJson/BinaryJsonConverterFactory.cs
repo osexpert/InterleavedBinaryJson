@@ -16,7 +16,7 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
     /// Measured crossover: root byte[] at ~85 bytes, wrapped property at ~100 bytes.
     /// Using 100 guarantees interleaved is never larger than Base64 above the threshold.
     /// </summary>
-    internal const int MinBinarySegmentSize = 100;
+    internal const int MinBinarySegmentSize = 50;
 
     public override bool CanConvert(Type typeToConvert) =>
         typeToConvert == typeof(byte[]) ||
