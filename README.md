@@ -35,10 +35,8 @@ J | ... {"$binary":2}}
 E
 ```
 
-Raw example:
+Raw data example:
 <pre>BdÅµrðZ¿à¬‡CÕ¥6á/˜jÐ¨ûWJÂk\j~1áõ+u¢!®ï:ÔJ—t¹¯²a¨÷'	J{"$binary":1}E</pre>
-
-Byte arrays less then 50 bytes are ignored and serialized as default (base64). The breaking point for saving is around 50 bytes, as a binary segment has some overhead.
 
 JSON segments are concatenated by the read stream. Binary segments are consumed by that stream and registered by ID before the following JSON bytes are made available to `System.Text.Json`.
 
@@ -54,7 +52,8 @@ The converter factory currently handles:
 - `ArraySegment<byte>`
 - `System.BinaryData`
 
-Null reference values remain JSON `null`. Empty binary values still get a binary segment.
+Null reference values remain JSON `null`.
+The breaking point for saving is around 50 bytes (a binary reference and binary segment has some overhead), so byte arrays less then 50 bytes are unhandled and serialized as default (base64).
 
 This is an explicit list of CLR types, not a universal hook into every custom converter that might happen to emit Base64. Add another converter if an application-specific type has Base64 semantics.
 
