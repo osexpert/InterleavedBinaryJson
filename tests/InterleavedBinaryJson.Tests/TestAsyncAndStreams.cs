@@ -14,10 +14,10 @@ public sealed class TestAsyncAndStreams
     {
         var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5] };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 
-        var actual = await InterleavedBinaryJsonSerializer.DeserializeAsync<TestPayload>(stream);
+        var actual = await BinaryJsonSerializer.DeserializeAsync<TestPayload>(stream);
 
         Assert.AreEqual(original.Name, actual!.Name);
         CollectionAssert.AreEqual(original.Bytes, actual.Bytes);
@@ -28,10 +28,10 @@ public sealed class TestAsyncAndStreams
     {
         byte[] original = [9, 8, 7];
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<byte[]>(stream);
+        var actual = BinaryJsonSerializer.Deserialize<byte[]>(stream);
         CollectionAssert.AreEqual(original, actual);
     }
 
@@ -45,7 +45,7 @@ public sealed class TestAsyncAndStreams
         };
 
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
@@ -55,7 +55,7 @@ public sealed class TestAsyncAndStreams
         StringAssert.Contains(json, "\"EmptyBytes\":\"\"");
 
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
 
         Assert.IsNull(actual.NullBytes);
         Assert.IsNotNull(actual.EmptyBytes);
@@ -72,7 +72,7 @@ public sealed class TestAsyncAndStreams
         };
 
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
@@ -91,7 +91,7 @@ public sealed class TestAsyncAndStreams
         };
 
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
@@ -99,7 +99,7 @@ public sealed class TestAsyncAndStreams
             "Large array should produce a $binary segment");
 
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
         Assert.IsNotNull(actual.EmptyBytes);
         Assert.AreEqual(100, actual.EmptyBytes.Length);
     }
@@ -111,14 +111,14 @@ public sealed class TestAsyncAndStreams
         var original = new RepeatedPayload { First = shared, Second = shared };
 
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
 
         var json = TestHelpers.ExtractJson(stream.ToArray());
         Assert.IsFalse(json.Contains("$binary"),
             "Small arrays should not produce $binary segments");
 
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
 
         CollectionAssert.AreEqual(shared, actual.First);
         CollectionAssert.AreEqual(shared, actual.Second);
@@ -132,14 +132,14 @@ public sealed class TestAsyncAndStreams
         var original = new RepeatedPayload { First = shared, Second = shared };
 
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
 
         var json = TestHelpers.ExtractJson(stream.ToArray());
         StringAssert.Contains(json, "$binary",
             "Large arrays should produce $binary segments");
 
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
 
         CollectionAssert.AreEqual(shared, actual.First);
         CollectionAssert.AreEqual(shared, actual.Second);

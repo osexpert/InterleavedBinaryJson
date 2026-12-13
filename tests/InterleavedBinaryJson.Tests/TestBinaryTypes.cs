@@ -1,7 +1,3 @@
-using InterleavedBinaryJson;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-using System;
-using System.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -15,55 +11,57 @@ public sealed class TestBinaryTypes
     {
         dynamic original = new byte[] { 1, 2, 3, 255, 0, 128 };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<byte[]>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<byte[]>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 255, 0, 128 }, actual);
     }
 
-
-    
     [TestMethod]
     public void Serialize_Deserialize_Dyn2_RoundTrip()
     {
         dynamic original = new byte[] { 1, 2, 3, 255, 0, 128 };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<dynamic>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<dynamic>(stream)!;
         Assert.Throws<Exception>(() => CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 255, 0, 128 }, actual));
     }
 
+	static byte[] GetRandomBytes(int count)
+	{
+#if NET8_0_OR_GREATER
+        return RandomNumberGenerator.GetBytes(count);
+#elif NET48
+		var bytes = new byte[count];
+		var gen = RandomNumberGenerator.Create();
+		gen.GetBytes(bytes, 0, count);
+		return bytes;
+#else
+		var bytes = new byte[count];
+		RandomNumberGenerator.Fill(bytes);
+		return bytes;
+#endif
+	}
 
-
-    [TestMethod]
+	[TestMethod]
     public void Serialize_Deserialize_Dyn_RoundTrip_moreThan100()
     {
-#if NET8_0_OR_GREATER
-        var org = RandomNumberGenerator.GetBytes(123);
-#else
-		var org = new byte[123];
-		RandomNumberGenerator.Fill(org);
-#endif
+		var org = GetRandomBytes(10000);
 		dynamic original = org;
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        Assert.Throws<Exception>(() => InterleavedBinaryJsonSerializer.Deserialize<dynamic>(stream)!);
+        Assert.Throws<Exception>(() => BinaryJsonSerializer.Deserialize<dynamic>(stream)!);
     }
 
     [TestMethod]
     public void Serialize_Deserialize_Dyn3_RoundTrip_moreThan100()
     {
-#if NET8_0_OR_GREATER
-        var org = RandomNumberGenerator.GetBytes(50); // 49 = 74, 50 = 69
-#else
-		var org = new byte[60];
-		RandomNumberGenerator.Fill(org);
-#endif
+		var org = GetRandomBytes(50);
 		dynamic original = org;// new byte[] { 42 };// org;
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
 		//File.WriteAllBytes(@"d:\test.json", stream.ToArray());
 
@@ -72,7 +70,7 @@ public sealed class TestBinaryTypes
         JsonSerializer.Serialize(stream2, original);
         stream2.Position = 0;
 
-        var res = InterleavedBinaryJsonSerializer.Deserialize<byte[]>(stream)!;
+        var res = BinaryJsonSerializer.Deserialize<byte[]>(stream)!;
         CollectionAssert.AreEqual(org, res);
     }
 
@@ -81,9 +79,9 @@ public sealed class TestBinaryTypes
     {
         var original = new ByteArrayWrapper { Value = new byte[] { 1, 2, 3, 255, 0, 128 } };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 1, 2, 3, 255, 0, 128 }, actual.Value);
     }
 
@@ -92,9 +90,9 @@ public sealed class TestBinaryTypes
     {
         var original = new ByteArrayWrapper { Value = Array.Empty<byte>() };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         Assert.IsNotNull(actual.Value);
         Assert.AreEqual(0, actual.Value.Length);
     }
@@ -104,9 +102,9 @@ public sealed class TestBinaryTypes
     {
         var original = new ByteArrayWrapper { Value = null! };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<ByteArrayWrapper>(stream)!;
         Assert.IsNull(actual.Value);
     }
 
@@ -115,9 +113,9 @@ public sealed class TestBinaryTypes
     {
         var original = new MemoryByteWrapper { Value = new Memory<byte>(new byte[] { 10, 20, 30 }) };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<MemoryByteWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 10, 20, 30 }, actual.Value.ToArray());
     }
 
@@ -126,9 +124,9 @@ public sealed class TestBinaryTypes
     {
         var original = new ReadOnlyMemoryByteWrapper { Value = new ReadOnlyMemory<byte>(new byte[] { 40, 50, 60 }) };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<ReadOnlyMemoryByteWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<ReadOnlyMemoryByteWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 40, 50, 60 }, actual.Value.ToArray());
     }
 
@@ -137,9 +135,9 @@ public sealed class TestBinaryTypes
     {
         var original = new ArraySegmentByteWrapper { Value = new ArraySegment<byte>(new byte[] { 70, 80, 90 }) };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<ArraySegmentByteWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<ArraySegmentByteWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 70, 80, 90 }, actual.Value.ToArray());
     }
 
@@ -148,9 +146,9 @@ public sealed class TestBinaryTypes
     {
         var original = new BinaryDataWrapper { Value = BinaryData.FromBytes(new byte[] { 100, 110, 120 }) };
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<BinaryDataWrapper>(stream)!;
+        var actual = BinaryJsonSerializer.Deserialize<BinaryDataWrapper>(stream)!;
         CollectionAssert.AreEqual(new byte[] { 100, 110, 120 }, actual.Value.ToArray());
     }
 
@@ -159,9 +157,9 @@ public sealed class TestBinaryTypes
     {
         byte[] original = [9, 8, 7];
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, original);
+        BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
-        var actual = InterleavedBinaryJsonSerializer.Deserialize<byte[]>(stream);
+        var actual = BinaryJsonSerializer.Deserialize<byte[]>(stream);
         CollectionAssert.AreEqual(original, actual);
     }
 

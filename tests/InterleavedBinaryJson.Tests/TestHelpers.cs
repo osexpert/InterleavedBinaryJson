@@ -79,16 +79,21 @@ namespace InterleavedBinaryJson.Tests
 #if NET8_0_OR_GREATER
 					input.ReadExactly(bytes);
 #else
-                int totalRead = 0;
-                while (totalRead < bytes.Length)
-                {
-                    var read = input.Read(bytes, totalRead, bytes.Length - totalRead);
-                    if (read == 0)
-                        throw new EndOfStreamException();
-                    totalRead += read;
-                }
+					int totalRead = 0;
+					while (totalRead < bytes.Length)
+					{
+						var read = input.Read(bytes, totalRead, bytes.Length - totalRead);
+						if (read == 0)
+							throw new EndOfStreamException();
+						totalRead += read;
+					}
 #endif
+
+#if NET48
+					output.Write(bytes, 0, length);
+#else
 					output.Write(bytes);
+#endif
 				}
 				else if (type == (byte)'B')
 				{

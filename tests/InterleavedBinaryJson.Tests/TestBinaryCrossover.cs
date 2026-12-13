@@ -12,7 +12,7 @@ public sealed class TestBinaryCrossover
     private static byte[] InterleavedBytes<T>(T value)
     {
         using var stream = new MemoryStream();
-        InterleavedBinaryJsonSerializer.Serialize(stream, value);
+        BinaryJsonSerializer.Serialize(stream, value);
         return stream.ToArray();
     }
 
