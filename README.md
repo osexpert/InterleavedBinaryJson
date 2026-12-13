@@ -36,7 +36,7 @@ E
 ```
 
 Raw data example:
-<pre>BdÅµrðZ¿à¬‡CÕ¥6á/˜jÐ¨ûWJÂk\j~1áõ+u¢!®ï:ÔJ—t¹¯²a¨÷'	J{"$binary":1}E</pre>
+<pre>BdÅµrðZ¿à¬‡CÕ¥6á/˜jÐ¨ûWJÂk\j~1áõ+uJ{"$binary":1}E</pre>
 
 JSON segments are concatenated by the read stream. Binary segments are consumed by that stream and registered by ID before the following JSON bytes are made available to `System.Text.Json`.
 
