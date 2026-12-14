@@ -190,6 +190,10 @@ public static class BinaryJsonSerializer
 	{
 		Indented = options.WriteIndented,
 		Encoder = options.Encoder,
-		MaxDepth = options.MaxDepth
+		MaxDepth = options.MaxDepth,
+		// These 3 came in System.Text.Json 9.0?
+		IndentCharacter = options.IndentCharacter,
+		IndentSize = options.IndentSize,
+		NewLine = options.NewLine,
 	};
 }

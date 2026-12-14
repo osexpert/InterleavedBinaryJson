@@ -5,11 +5,11 @@ A serializer that writes JSON and binary payloads as interleaved stream segments
 ## API
 
 ```csharp
-InterleavedJsonSerializer.Serialize(stream, value, options);
-var value = InterleavedJsonSerializer.Deserialize<MyType>(stream, options);
+BinaryJsonSerializer.Serialize(stream, value, options);
+var value = BinaryJsonSerializer.Deserialize<MyType>(stream, options);
 
 // Async input is supported too:
-var value = await InterleavedJsonSerializer.DeserializeAsync<MyType>(stream, options);
+var value = await BinaryJsonSerializer.DeserializeAsync<MyType>(stream, options);
 ```
 
 The stream is left open. Serialization is currently synchronous; see limitations below.
