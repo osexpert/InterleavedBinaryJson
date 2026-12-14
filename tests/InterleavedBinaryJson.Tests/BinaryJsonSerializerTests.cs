@@ -3,6 +3,11 @@ using System.IO;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using InterleavedBinaryJson;
+using System.Buffers;
+
+#if NET8_0_OR_GREATER
+using System.Collections.Immutable;
+#endif
 
 namespace InterleavedBinaryJson.Tests;
 
@@ -19,8 +24,12 @@ public sealed class BinaryJsonSerializerTests
             Mutable = new Memory<byte>([10, 20, 30]),
             ReadOnly = new ReadOnlyMemory<byte>([40, 50, 60]),
             Segment = new ArraySegment<byte>([70, 80, 90]),
-            Data = BinaryData.FromBytes([100, 110, 120])
-        };
+            Data = BinaryData.FromBytes([100, 110, 120]),
+#if NET8_0_OR_GREATER
+			ImmArr = ImmutableArray.Create<byte>([3,44,55]),
+#endif
+			ROSeq = new([12,34,56])
+		};
 
         using var stream = new MemoryStream();
         BinaryJsonSerializer.Serialize(stream, original);
@@ -34,9 +43,13 @@ public sealed class BinaryJsonSerializerTests
         CollectionAssert.AreEqual(original.ReadOnly.ToArray(), actual.ReadOnly.ToArray());
         CollectionAssert.AreEqual(original.Segment.ToArray(), actual.Segment.ToArray());
         CollectionAssert.AreEqual(original.Data.ToArray(), actual.Data.ToArray());
-    }
+#if NET8_0_OR_GREATER
+		CollectionAssert.AreEqual(original.ImmArr.ToArray(), actual.ImmArr.ToArray());
+#endif
+		CollectionAssert.AreEqual(original.ROSeq.ToArray(), actual.ROSeq.ToArray());
+	}
 
-    [TestMethod]
+	[TestMethod]
     public void NullRemainsNullAndEmptyArrayGetsInlineBase64()
     {
         var original = new NullablePayload

@@ -51,7 +51,9 @@ The converter factory currently handles:
 - `ReadOnlyMemory<byte>`
 - `ArraySegment<byte>`
 - `System.BinaryData`
-
+- `ReadOnlySequence<byte>`
+- `ImmutableArray<byte>`
+ 
 Null reference values remain JSON `null`.
 The breaking point for saving is around 50 bytes (a binary reference and binary segment has some overhead), so byte arrays less then 50 bytes are unhandled and serialized as default (base64).
 
@@ -65,7 +67,7 @@ This is an explicit list of CLR types, not a universal hook into every custom co
 - This means `Utf8JsonReader` read-ahead is safe: binary frames encountered during read-ahead are already registered by ID before the corresponding converter resolves its JSON reference.
 - The reader drains to the `E` segment after deserialization and rejects unreferenced binary segments.
 
-## Limitations / production hardening
+## Limitations
 
 - Serialization is synchronous. `JsonConverter.Write` is synchronous, so it cannot `await` writes to the destination stream. Async deserialization is supported.
 - The current reader allocates each binary payload as a `byte[]`, which is required for `byte[]` results and convenient for the other supported types.

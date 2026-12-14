@@ -1,3 +1,7 @@
+using System.Buffers;
+#if NET8_0_OR_GREATER
+using System.Collections.Immutable;
+#endif
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -23,7 +27,13 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 		typeToConvert == typeof(Memory<byte>) ||
 		typeToConvert == typeof(ReadOnlyMemory<byte>) ||
 		typeToConvert == typeof(ArraySegment<byte>) ||
-		typeToConvert == typeof(BinaryData);
+		typeToConvert == typeof(BinaryData) ||
+		typeToConvert == typeof(ReadOnlySequence<byte>)
+#if NET8_0_OR_GREATER
+		|| typeToConvert == typeof(ImmutableArray<byte>);
+#else
+		;
+#endif
 
 	public override JsonConverter CreateConverter(
 		Type typeToConvert,
@@ -39,6 +49,13 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 			return new ArraySegmentByteConverter();
 		if (typeToConvert == typeof(BinaryData))
 			return new BinaryDataConverter();
+		if (typeToConvert == typeof(ReadOnlySequence<byte>))
+			return new ReadOnlySequenceConverter();
+
+#if NET8_0_OR_GREATER
+		if (typeToConvert == typeof(ImmutableArray<byte>))
+			return new ImmutableArrayConverter();
+#endif
 
 		throw new NotSupportedException($"Unsupported binary type: {typeToConvert}.");
 	}

@@ -1,3 +1,8 @@
+## 0.0.4
+Add support:
+- `ReadOnlySequence<byte>`
+- `ImmutableArray<byte>`
+
 ## 0.0.3
 * Support netstandard2.0
 * Rename serializer to BinaryJsonSerializer
