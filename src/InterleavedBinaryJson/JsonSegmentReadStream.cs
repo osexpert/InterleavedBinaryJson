@@ -83,8 +83,7 @@ internal sealed class JsonSegmentReadStream : Stream
 					return 0;
 
 				default:
-					throw new InvalidDataException(
-						$"Unknown interleaved segment type: 0x{segmentType:X2}.");
+					throw new InvalidDataException($"Unknown interleaved segment type: 0x{segmentType:X2}.");
 			}
 		}
 	}
@@ -186,8 +185,7 @@ internal sealed class JsonSegmentReadStream : Stream
 					return 0;
 
 				default:
-					throw new InvalidDataException(
-						"Unknown interleaved segment type: 0x{segmentType:X2}.");
+					throw new InvalidDataException($"Unknown interleaved segment type: 0x{segmentType:X2}.");
 			}
 		}
 	}
@@ -299,15 +297,15 @@ internal sealed class JsonSegmentReadStream : Stream
 	private void ReadBinarySegment()
 	{
 		var id = ReadInt32();
-		var length = ReadInt64();
+		var length = ReadInt32();
 
-		if (length < 0 || length > int.MaxValue)
+		if (length < 0 || length > _context.BinOptions.MaxBinaryPayloadLength)
 			throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
 #if NET8_0_OR_GREATER
-        var payload = GC.AllocateUninitializedArray<byte>((int)length);
+        var payload = GC.AllocateUninitializedArray<byte>(length);
 #else
-		var payload = new byte[(int)length];
+		var payload = new byte[length];
 #endif
 		_source.ReadExactly(payload);
 		_context.AddReadPayload(id, payload);
@@ -316,15 +314,15 @@ internal sealed class JsonSegmentReadStream : Stream
 	private async ValueTask ReadBinarySegmentAsync(CancellationToken cancellationToken)
 	{
 		var id = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
-		var length = await ReadInt64Async(cancellationToken).ConfigureAwait(false);
+		var length = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
 
-		if (length < 0 || length > int.MaxValue)
+		if (length < 0 || length > _context.BinOptions.MaxBinaryPayloadLength)
 			throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
 #if NET8_0_OR_GREATER
-        var payload = GC.AllocateUninitializedArray<byte>((int)length);
+        var payload = GC.AllocateUninitializedArray<byte>(length);
 #else
-		var payload = new byte[(int)length];
+		var payload = new byte[length];
 #endif
 		await _source.ReadExactlyAsync(payload, cancellationToken).ConfigureAwait(false);
 		_context.AddReadPayload(id, payload);
@@ -338,50 +336,52 @@ internal sealed class JsonSegmentReadStream : Stream
 			: (byte)value;
 	}
 
+	private readonly byte[] _one = new byte[1];
+
 #if NET8_0_OR_GREATER
     private async ValueTask<byte> ReadRequiredByteAsync(CancellationToken cancellationToken)
     {
-        var one = new byte[1];
-        var read = await _source.ReadAsync(one, cancellationToken).ConfigureAwait(false);
+        var read = await _source.ReadAsync(_one, cancellationToken).ConfigureAwait(false);
         if (read == 0)
             throw new EndOfStreamException("Unexpected end of interleaved message.");
-        return one[0];
+        return _one[0];
     }
 #else
 	private async ValueTask<byte> ReadRequiredByteAsync(CancellationToken cancellationToken)
 	{
-		var one = new byte[1];
-		var read = await _source.ReadAsync(one, 0, 1, cancellationToken).ConfigureAwait(false);
+		var read = await _source.ReadAsync(_one, 0, 1, cancellationToken).ConfigureAwait(false);
 		if (read == 0)
 			throw new EndOfStreamException("Unexpected end of interleaved message.");
-		return one[0];
+		return _one[0];
 	}
 #endif
 
-	private int ReadInt32()
+	private void ReadVarint()
 	{
-		Span<byte> bytes = stackalloc byte[4];
-		ReadExactlyVarint(_source, bytes, out var bytesRead);
-		return VarInt.ReadInt32(bytes, out _);
+		for (var i = 0; i < _varintBuffer.Length; i++)
+		{
+			var value = _source.ReadByte();
+			if (value < 0)
+				throw new EndOfStreamException("Incomplete VarInt.");
+
+			_varintBuffer[i] = (byte)value;
+			if ((value & 0x80) == 0)
+				return;
+		}
+
+		throw new FormatException("VarInt is too long.");
 	}
 
-	private long ReadInt64()
+	private int ReadInt32()
 	{
-		Span<byte> bytes = stackalloc byte[8];
-		ReadExactlyVarint(_source, bytes, out var bytesRead);
-		return VarInt.ReadInt64(bytes, out _);
+		ReadVarint();
+		return VarInt.ReadInt32(_varintBuffer, out _);
 	}
 
 	private async Task<int> ReadInt32Async(CancellationToken cancellationToken)
 	{
-		var (buffer, bytesRead) = await ReadExactlyVarintAsync(_source, cancellationToken).ConfigureAwait(false);
-		return VarInt.ReadInt32(buffer, out _);
-	}
-
-	private async Task<long> ReadInt64Async(CancellationToken cancellationToken)
-	{
-		var (buffer, bytesRead) = await ReadExactlyVarintAsync(_source, cancellationToken).ConfigureAwait(false);
-		return VarInt.ReadInt64(buffer, out _);
+		await ReadVarIntAsync(cancellationToken).ConfigureAwait(false);
+		return VarInt.ReadInt32(_varintBuffer, out _);
 	}
 
 	private int ReadInt32Length()
@@ -400,44 +400,22 @@ internal sealed class JsonSegmentReadStream : Stream
 		return length;
 	}
 
-	private static void ReadExactlyVarint(Stream stream, Span<byte> buffer, out int bytesRead)
-	{
-		bytesRead = 0;
-		while (bytesRead < buffer.Length)
-		{
-			var value = stream.ReadByte();
-			if (value < 0)
-				throw new EndOfStreamException("Incomplete varint.");
+	private readonly byte[] _varintBuffer = new byte[VarInt.MaxBytes];
 
-			buffer[bytesRead++] = (byte)value;
-			if ((value & 0x80) == 0)
+	private async ValueTask ReadVarIntAsync(CancellationToken ct)
+	{
+		var bytesRead = 0;
+		while (bytesRead < _varintBuffer.Length)
+		{
+			// Read directly into correct position in buffer, do not need _one here
+			var read = await _source.ReadAsync(_varintBuffer, bytesRead, 1, ct).ConfigureAwait(false);
+			if (read == 0)
+				throw new EndOfStreamException("Incomplete VarInt.");
+
+			if ((_varintBuffer[bytesRead++] & 0x80) == 0)
 				return;
 		}
 
-		throw new FormatException("Varint is too long.");
-	}
-
-	private static async Task<(byte[] Buffer, int BytesRead)> ReadExactlyVarintAsync(
-		Stream stream,
-		CancellationToken cancellationToken)
-	{
-		var buffer = new byte[VarInt.MaxBytes];
-		var bytesRead = 0;
-		while (bytesRead < buffer.Length)
-		{
-			var one = new byte[1];
-			var read = await stream.ReadAsync(one, 0, 1, cancellationToken).ConfigureAwait(false);
-			if (read == 0)
-				throw new EndOfStreamException("Incomplete varint.");
-
-			buffer[bytesRead++] = one[0];
-			if ((one[0] & 0x80) == 0)
-				break;
-		}
-
-		if (bytesRead == buffer.Length && (buffer[bytesRead - 1] & 0x80) != 0)
-			throw new FormatException("Varint is too long.");
-
-		return (buffer, bytesRead);
+		throw new FormatException("VarInt is too long.");
 	}
 }

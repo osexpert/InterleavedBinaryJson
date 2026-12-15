@@ -6,9 +6,9 @@ namespace InterleavedBinaryJson.Tests
 {
 	internal class TestHelpers
 	{
-		private static int ReadVarintInt32(Stream stream)
+		private static int ReadVarInt32(Stream stream)
 		{
-			var buffer = new byte[10];
+			var buffer = new byte[VarInt.MaxBytes];
 			var bytesRead = 0;
 			while (bytesRead < buffer.Length)
 			{
@@ -29,33 +29,7 @@ namespace InterleavedBinaryJson.Tests
 					break;
 				shift += 7;
 			}
-			return (int)(zigzag >> 1) ^ -(int)(zigzag & 1UL);
-		}
-
-		private static long ReadVarintInt64(Stream stream)
-		{
-			var buffer = new byte[10];
-			var bytesRead = 0;
-			while (bytesRead < buffer.Length)
-			{
-				var value = stream.ReadByte();
-				if (value < 0)
-					throw new EndOfStreamException();
-				buffer[bytesRead++] = (byte)value;
-				if ((value & 0x80) == 0)
-					break;
-			}
-
-			ulong zigzag = 0;
-			int shift = 0;
-			for (var i = 0; i < bytesRead; i++)
-			{
-				zigzag |= (ulong)(buffer[i] & 0x7F) << shift;
-				if ((buffer[i] & 0x80) == 0)
-					break;
-				shift += 7;
-			}
-			return (long)(zigzag >> 1) ^ -(long)(zigzag & 1UL);
+			return (int)(zigzag >> 1) ^ -(int)(zigzag & 1U);
 		}
 
 		public static string ExtractJson(byte[] wire)
@@ -74,7 +48,7 @@ namespace InterleavedBinaryJson.Tests
 
 				if (type == (byte)'J')
 				{
-					var length = ReadVarintInt32(input);
+					var length = ReadVarInt32(input);
 					var bytes = new byte[length];
 #if NET8_0_OR_GREATER
 					input.ReadExactly(bytes);
@@ -97,8 +71,8 @@ namespace InterleavedBinaryJson.Tests
 				}
 				else if (type == (byte)'B')
 				{
-					_ = ReadVarintInt32(input); // ID
-					var length = ReadVarintInt64(input);
+					_ = ReadVarInt32(input); // ID
+					var length = ReadVarInt32(input);
 					input.Position += length;
 				}
 				else

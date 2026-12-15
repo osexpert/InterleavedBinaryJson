@@ -44,7 +44,7 @@ internal static class SegmentProtocol
 		stream.Write(idBuffer, 0, idWritten);
 
 		byte[] lengthBuffer = new byte[VarInt.MaxBytes];
-		var lengthWritten = VarInt.WriteInt64(lengthBuffer, payload.Length);
+		var lengthWritten = VarInt.WriteInt32(lengthBuffer, payload.Length);
 		stream.Write(lengthBuffer, 0, lengthWritten);
 
 		byte[] payloadArray = payload.ToArray();
@@ -55,7 +55,7 @@ internal static class SegmentProtocol
         stream.Write(idBuffer[..idWritten]);
 
         Span<byte> lengthBuffer = stackalloc byte[VarInt.MaxBytes];
-        var lengthWritten = VarInt.WriteInt64(lengthBuffer, payload.Length);
+        var lengthWritten = VarInt.WriteInt32(lengthBuffer, payload.Length);
         stream.Write(lengthBuffer[..lengthWritten]);
 
         stream.Write(payload);

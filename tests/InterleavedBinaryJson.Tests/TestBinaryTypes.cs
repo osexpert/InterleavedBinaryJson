@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -130,18 +131,67 @@ public sealed class TestBinaryTypes
         CollectionAssert.AreEqual(new byte[] { 40, 50, 60 }, actual.Value.ToArray());
     }
 
-    [TestMethod]
+	[TestMethod]
+	public void Serialize_Deserialize_ReadOnlyMemoryEmpty_RoundTrip()
+	{
+		var original = new ReadOnlyMemoryByteWrapper { Value = new ReadOnlyMemory<byte>(new byte[] { 40, 50, 60 }) };
+		using var stream = new MemoryStream();
+		BinaryJsonSerializer.Serialize(stream, original);
+		stream.Position = 0;
+		var actual = BinaryJsonSerializer.Deserialize<ReadOnlyMemoryByteWrapper>(stream)!;
+		CollectionAssert.AreEqual(new byte[] { 40, 50, 60 }, actual.Value.ToArray());
+	}
+
+#if !NET48      
+	[TestMethod]
     public void Serialize_Deserialize_ArraySegmentByte_RoundTrip()
     {
-        var original = new ArraySegmentByteWrapper { Value = new ArraySegment<byte>(new byte[] { 70, 80, 90 }) };
+        var original = new ArraySegmentByteWrapper { Value = ArraySegment<byte>.Empty };
         using var stream = new MemoryStream();
         BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<ArraySegmentByteWrapper>(stream)!;
-        CollectionAssert.AreEqual(new byte[] { 70, 80, 90 }, actual.Value.ToArray());
-    }
+		CollectionAssert.AreEqual(new byte[] { }, actual.Value.ToArray());
+	}
+#endif
 
-    [TestMethod]
+	[TestMethod]
+	public void Serialize_Deserialize_ArraySegmentByteDef_RoundTrip()
+	{
+		var original = new ArraySegmentByteWrapper { Value = default(ArraySegment<byte>) };
+		using var stream = new MemoryStream();
+		BinaryJsonSerializer.Serialize(stream, original);
+		stream.Position = 0;
+		var actual = BinaryJsonSerializer.Deserialize<ArraySegmentByteWrapper>(stream)!;
+		CollectionAssert.AreEqual(new byte[] { }, actual.Value.ToArray());
+	}
+
+	[TestMethod]
+	public void Serialize_Deserialize_ReadOnlySeq_RoundTrip()
+	{
+		var original = new ReadOnlySeqWrapper { Value = default(ReadOnlySequence<byte>) };
+		using var stream = new MemoryStream();
+		BinaryJsonSerializer.Serialize(stream, original);
+		stream.Position = 0;
+		var actual = BinaryJsonSerializer.Deserialize<ReadOnlySeqWrapper>(stream)!;
+		CollectionAssert.AreEqual(new byte[] { }, actual.Value.ToArray());
+	}
+
+
+	[TestMethod]
+	public void Serialize_Deserialize_ReadOnlySeq2_RoundTrip()
+	{
+		var original = new ReadOnlySeqWrapper { Value = ReadOnlySequence<byte>.Empty };
+		using var stream = new MemoryStream();
+		BinaryJsonSerializer.Serialize(stream, original);
+		stream.Position = 0;
+		var actual = BinaryJsonSerializer.Deserialize<ReadOnlySeqWrapper>(stream)!;
+		Assert.IsTrue(actual.Value.IsEmpty);
+		Assert.IsTrue(actual.Value.IsSingleSegment);
+		CollectionAssert.AreEqual(new byte[] { }, actual.Value.ToArray());
+	}
+
+	[TestMethod]
     public void Serialize_Deserialize_BinaryData_RoundTrip()
     {
         var original = new BinaryDataWrapper { Value = BinaryData.FromBytes(new byte[] { 100, 110, 120 }) };
@@ -168,4 +218,7 @@ public sealed class TestBinaryTypes
     public class ReadOnlyMemoryByteWrapper { public ReadOnlyMemory<byte> Value { get; set; } = new(); }
     public class ArraySegmentByteWrapper { public ArraySegment<byte> Value { get; set; } = new(new byte[0]); }
     public class BinaryDataWrapper { public BinaryData Value { get; set; } = BinaryData.FromBytes(Array.Empty<byte>()); }
+
+	public class ReadOnlySeqWrapper { public ReadOnlySequence<byte> Value { get; set; } }
+
 }

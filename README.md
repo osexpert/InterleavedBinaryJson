@@ -1,75 +1,110 @@
 # InterleavedBinaryJson
 
-A serializer that writes JSON and binary payloads as interleaved stream segments.
+A serializer that writes JSON and binary payloads as interleaved, framed stream segments. Large `byte[]`-like values are sent as raw bytes instead of Base64 inside the JSON, and the JSON only contains a small `{"$binary":id}` reference.
 
 ## API
 
 ```csharp
-BinaryJsonSerializer.Serialize(stream, value, options);
-var value = BinaryJsonSerializer.Deserialize<MyType>(stream, options);
+// Write
+BinaryJsonSerializer.Serialize(stream, value);
+await BinaryJsonSerializer.SerializeAsync(stream, value, cancellationToken: ct);
 
-// Async input is supported too:
-var value = await BinaryJsonSerializer.DeserializeAsync<MyType>(stream, options);
+// Read
+var value = BinaryJsonSerializer.Deserialize<MyType>(stream);
+var value = await BinaryJsonSerializer.DeserializeAsync<MyType>(stream, cancellationToken: ct);
 ```
 
-The stream is left open. Serialization is currently synchronous; see limitations below.
+All methods take optional `JsonSerializerOptions` and `BinaryJsonSerializerOptions`. Non-generic `Deserialize`/`DeserializeAsync` overloads taking a `Type` exist as well.
+
+- The stream is left open.
+- One call reads or writes exactly one message, up to and including the `E` segment. Several messages can be written to, and read from, the same stream one after another.
+- `SerializeAsync` uses asynchronous I/O on the destination stream and supports cancellation. The JSON conversion itself is synchronous, since `System.Text.Json` converters are synchronous.
+
+## Options
+
+```csharp
+var binOptions = new BinaryJsonSerializerOptions
+{
+    MinBinarySegmentSize = 50,                  // default
+    MaxBinaryPayloadLength = 256 * 1024 * 1024, // default, 256 MB
+};
+```
+
+| Option | Meaning |
+|---|---|
+| `MinBinarySegmentSize` | Payloads smaller than this are written as an ordinary inline Base64 JSON string. Framing overhead makes a binary segment larger than Base64 for small payloads; the crossover is around 50 bytes. |
+| `MaxBinaryPayloadLength` | Largest single binary payload. The reader rejects larger frames before allocating anything, so a corrupt or hostile stream cannot make it allocate gigabytes. |
 
 ## Wire format
 
-All integers are 7bit VarInt.
+All integers are 32-bit signed, zigzag encoded and written as 7-bit VarInts (1–5 bytes).
 
 | Segment | Layout |
 |---|---|
-| JSON (`J`) | `J` + `VarInt UInt32 JSON length` + JSON UTF-8 bytes |
-| Binary (`B`) | `B` + `VarInt UInt32 ID` + `VarInt UInt64 payload length` + payload bytes |
+| JSON (`J`) | `J` + `VarInt32 JSON length` + JSON UTF-8 bytes |
+| Binary (`B`) | `B` + `VarInt32 ID` + `VarInt32 payload length` + payload bytes |
 | End (`E`) | `E` |
 
-A typical message can look like:
+Rules:
+
+- Binary segments are always written **before** the `J` segment that contains their `{"$binary":id}` reference. JSON that precedes the reference in the same `J` segment is written after the binary segment.
+- IDs start at 1 for each message. Every occurrence gets a new ID; there is no deduplication.
+- The reader accepts any interleaving as long as each binary segment arrives before the JSON that refers to it.
+
+Example: serializing a root `byte[] { 1, 2, 3 }` with `MinBinarySegmentSize = 0`:
 
 ```text
-J | ... {"Name":"demo","Image":
+42 02 06 01 02 03                      B, id=1, length=3, payload 01 02 03
+4A 1A 7B 22 24 62 69 6E 61 72 79 22   J, length=13, {"$binary
+3A 31 7D                               ":1}
+45                                     E
+```
+
+A typical object with two large properties is written as:
+
+```text
 B | id=1 | length | <image bytes>
-J | ... {"$binary":1},"Document":
 B | id=2 | length | <document bytes>
-J | ... {"$binary":2}}
+J | length | {"Name":"demo","Image":{"$binary":1},"Document":{"$binary":2}}
 E
 ```
 
-Raw data example:
-`BdÅµrðZ¿à¬‡CÕ¥6á/˜jÐ¨ûWJÂk\j~1áõ+uJ{"$binary":1}E`
-
-JSON segments are concatenated by the read stream. Binary segments are consumed by that stream and registered by ID before the following JSON bytes are made available to `System.Text.Json`.
-
-The IDs start at 1 for each message. Every occurrence gets a new ID; there is no deduplication.
+The number and size of `J` segments depends on when `System.Text.Json` flushes its buffer (`JsonSerializerOptions.DefaultBufferSize`), not on the object structure.
 
 ## Supported binary CLR types
-
-The converter factory currently handles:
 
 - `byte[]`
 - `Memory<byte>`
 - `ReadOnlyMemory<byte>`
 - `ArraySegment<byte>`
 - `System.BinaryData`
-- `ReadOnlySequence<byte>`
-- `ImmutableArray<byte>`
- 
-Null reference values remain JSON `null`.
-The breaking point for saving is around 50 bytes (a binary reference and binary segment has some overhead), so byte arrays less then 50 bytes are unhandled and serialized as default (base64).
+- `ReadOnlySequence<byte>` (multi-segment sequences are copied on write)
+- `ImmutableArray<byte>` (net8.0 and later only)
 
-This is an explicit list of CLR types, not a universal hook into every custom converter that might happen to emit Base64. Add another converter if an application-specific type has Base64 semantics.
+`null` remains JSON `null`.
 
-## Important implementation notes
+This is an explicit list of CLR types, not a hook into every custom converter that happens to emit Base64. Add another converter if an application-specific type has Base64 semantics.
 
-- A binary converter calls `Utf8JsonWriter.Flush()` before writing the binary frame. This commits all preceding JSON bytes before the binary segment is written.
-- The writer's `IBufferWriter<byte>` emits each committed JSON buffer as a `J` segment.
-- The read-side stream hides segment headers and binary bytes from `System.Text.Json`. When it encounters a `B` segment, it reads and stores the payload by ID, then continues until it can return JSON bytes.
-- This means `Utf8JsonReader` read-ahead is safe: binary frames encountered during read-ahead are already registered by ID before the corresponding converter resolves its JSON reference.
-- The reader drains to the `E` segment after deserialization and rejects unreferenced binary segments.
+## How it works
+
+- **Writing:** the serializer wraps the destination in an `InterleavingWriteStream` and hands it to `System.Text.Json`. When a converter meets a large payload, it queues a reference to the bytes on that stream and writes `{"$binary":id}`. Whenever `System.Text.Json` flushes a buffer to the stream, all queued binaries are written first as `B` segments, then the JSON buffer as one `J` segment.
+- **Reading:** `JsonSegmentReadStream` hides segment headers from `System.Text.Json`. When it meets a `B` segment it reads the payload into a `byte[]` and registers it by ID, then continues until it has JSON bytes to return. A converter resolves `{"$binary":id}` from that registry.
+- After deserialization the reader drains the stream to the `E` segment and rejects binary segments that no JSON referred to.
+
+## Errors
+
+| Exception | When |
+|---|---|
+| `InvalidDataException` | Unknown segment type, negative length, payload larger than `MaxBinaryPayloadLength`, invalid or duplicate ID, reference to a missing binary segment, binary segment never referenced. |
+| `EndOfStreamException` | The stream ends inside a header, a payload or before `E`. |
+| `FormatException` | A VarInt is incomplete, longer than 5 bytes or outside the `int` range. |
+| `InvalidOperationException` | A binary converter is used outside `BinaryJsonSerializer`. |
 
 ## Limitations
 
-- Serialization is synchronous. `JsonConverter.Write` is synchronous, so it cannot `await` writes to the destination stream. Async deserialization is supported.
-- The current reader allocates each binary payload as a `byte[]`, which is required for `byte[]` results and convenient for the other supported types.
 - The format is a custom binary protocol, not JSON by itself. Both ends must use this serializer.
+- **Do not modify the data while a serialization is running.** Payloads are queued by reference, not copied, so the bytes must stay unchanged until `Serialize`/`SerializeAsync` has completed.
+- Each binary payload is read into memory as a `byte[]`, on the read side one whole payload at a time. Payloads are not streamed.
 - A failed serialization can leave a partial message without an `E` terminator.
+- Headers are read one byte at a time. For unbuffered sources (`NetworkStream`, an unbuffered `FileStream`), wrap the stream in a `BufferedStream`. When several messages share a stream, use the same `BufferedStream` instance for all of them, since it can read ahead past `E`.
+- Supported targets are `netstandard2.0`, `netstandard2.1` and `net8.0` or later.

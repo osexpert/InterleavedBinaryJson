@@ -14,15 +14,6 @@ namespace InterleavedBinaryJson;
 /// </summary>
 internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 {
-	/// <summary>
-	/// Byte arrays smaller than this are serialized as inline Base64 JSON strings
-	/// instead of an interleaved <c>$binary</c> segment, because the framing overhead
-	/// (~30+ bytes) would make the wire format larger than Base64 for small payloads.
-	/// Measured crossover: root byte[] at ~85 bytes, wrapped property at ~100 bytes.
-	/// Using 100 guarantees interleaved is never larger than Base64 above the threshold.
-	/// </summary>
-	internal const int MinBinarySegmentSize = 50;
-
 	public override bool CanConvert(Type typeToConvert) =>
 		typeToConvert == typeof(byte[]) ||
 		typeToConvert == typeof(Memory<byte>) ||

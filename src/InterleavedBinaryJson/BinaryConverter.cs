@@ -10,8 +10,8 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
 	{
 		var bytes = GetBytes(value);
-
-		if (bytes.Length < BinaryJsonConverterFactory.MinBinarySegmentSize)
+		var ctx = BinarySerializationContext.Current;
+		if (bytes.Length < ctx.BinOptions.MinBinarySegmentSize)
 		{
 #if NETSTANDARD2_0
 			writer.WriteStringValue(Convert.ToBase64String(bytes.ToArray()));
@@ -23,7 +23,7 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 
 		// No writer.Flush() here. Binaries are queued and InterleavingWriteStream
 		// write it before next JSON-chunk.
-		var id = BinarySerializationContext.Current.WriteBinary(bytes);
+		var id = ctx.WriteBinary(bytes);
 
 		writer.WriteStartObject();
 		writer.WriteNumber("$binary", id);

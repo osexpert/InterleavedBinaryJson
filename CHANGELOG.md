@@ -1,3 +1,8 @@
+## 0.0.5
+- Change serialization to use a stream, to support Async serialization.
+- Add BinaryJsonSerializerOptions
+- Roundtrip ImmutableArray.Default as null
+
 ## 0.0.4
 Add support:
 - `ReadOnlySequence<byte>`

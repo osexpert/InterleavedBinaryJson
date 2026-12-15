@@ -13,8 +13,11 @@ internal sealed class BinarySerializationContext : IDisposable
 	private int _nextId;
 	private bool _disposed;
 
-	private BinarySerializationContext(InterleavingWriteStream? sink, bool reading)
+	private BinaryJsonSerializerOptions _binOptions;
+
+	private BinarySerializationContext(InterleavingWriteStream? sink, BinaryJsonSerializerOptions binOptions, bool reading)
 	{
+		_binOptions = binOptions;
 		_sink = sink;
 		if (reading)
 			_readPayloads = new Dictionary<int, byte[]>();
@@ -27,11 +30,13 @@ internal sealed class BinarySerializationContext : IDisposable
 		CurrentSlot.Value ?? throw new InvalidOperationException(
 			"The binary converter can only be used through BinaryJsonSerializer.");
 
-	public static BinarySerializationContext BeginWrite(InterleavingWriteStream sink) =>
-		new(sink, reading: false);
+	internal BinaryJsonSerializerOptions BinOptions => _binOptions;
 
-	public static BinarySerializationContext BeginRead() =>
-		new(sink: null, reading: true);
+	public static BinarySerializationContext BeginWrite(InterleavingWriteStream sink, BinaryJsonSerializerOptions binOptions) =>
+		new(sink, binOptions, reading: false);
+
+	public static BinarySerializationContext BeginRead(BinaryJsonSerializerOptions binOptions) =>
+		new(sink: null, binOptions, reading: true);
 
 	public int WriteBinary(ReadOnlyMemory<byte> payload)
 	{
@@ -53,6 +58,8 @@ internal sealed class BinarySerializationContext : IDisposable
 			throw new InvalidDataException($"Invalid binary segment ID: {id}.");
 
 #if NETSTANDARD2_0
+		if (_readPayloads.ContainsKey(id))
+			throw new InvalidDataException($"Duplicate binary segment ID: {id}.");
 		_readPayloads.Add(id, payload);
 #else
 		if (!_readPayloads.TryAdd(id, payload))

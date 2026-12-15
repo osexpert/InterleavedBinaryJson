@@ -4,7 +4,7 @@ using System.Text;
 
 namespace InterleavedBinaryJson;
 
-public static class StreamExtensions
+internal static class StreamExtensions
 {
 #if NETSTANDARD2_0
 	public static void ReadExactly(this Stream stream, byte[] buffer)

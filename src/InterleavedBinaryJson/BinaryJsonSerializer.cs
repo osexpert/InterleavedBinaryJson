@@ -1,4 +1,8 @@
-﻿using System.Text.Json;
+﻿using System.Net.NetworkInformation;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+
+[assembly: InternalsVisibleTo("InterleavedBinaryJson.Tests")]
 
 namespace InterleavedBinaryJson;
 
@@ -8,25 +12,47 @@ namespace InterleavedBinaryJson;
 /// </summary>
 public static class BinaryJsonSerializer
 {
+	private readonly static BinaryJsonSerializerOptions _defaultBinOptions = new();
+
 	public static async Task SerializeAsync<T>(
-	Stream destination, T value, JsonSerializerOptions? options = null,
-	CancellationToken cancellationToken = default)
+		Stream destination, 
+		T value, 
+		JsonSerializerOptions? options = null, 
+		BinaryJsonSerializerOptions? binOptions = null,
+		CancellationToken cancellationToken = default)
 	{
-		// null/CanWrite-sjekk som før
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(destination);
+#else
+		if (destination == null)
+			throw new ArgumentNullException(nameof(destination));
+#endif
+		if (!destination.CanWrite)
+			throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+
+		// null/CanWrite-check as before
 		var effectiveOptions = CreateOptions(options);
 		var sink = new InterleavingWriteStream(destination);
-		using var context = BinarySerializationContext.BeginWrite(sink);
+		using var context = BinarySerializationContext.BeginWrite(sink, binOptions ?? _defaultBinOptions);
 
-		await JsonSerializer.SerializeAsync(sink, value, effectiveOptions, cancellationToken)
-			.ConfigureAwait(false);
+		await JsonSerializer.SerializeAsync(sink, value, effectiveOptions, cancellationToken).ConfigureAwait(false);
 		await sink.WriteEndAsync(cancellationToken).ConfigureAwait(false);
 	}
 
-	public static void Serialize<T>(Stream destination, T value, JsonSerializerOptions? options = null)
+	public static void Serialize<T>(Stream destination, T value, JsonSerializerOptions? options = null, BinaryJsonSerializerOptions? binOptions = null)
 	{
+#if NET8_0_OR_GREATER
+		ArgumentNullException.ThrowIfNull(destination);
+#else
+		if (destination == null)
+			throw new ArgumentNullException(nameof(destination));
+#endif
+		if (!destination.CanWrite)
+			throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+
 		var effectiveOptions = CreateOptions(options);
 		var sink = new InterleavingWriteStream(destination);
-		using var context = BinarySerializationContext.BeginWrite(sink);
+		using var context = BinarySerializationContext.BeginWrite(sink, binOptions ?? _defaultBinOptions);
 
 		JsonSerializer.Serialize(sink, value, effectiveOptions);
 		sink.WriteEnd();
@@ -39,7 +65,7 @@ public static class BinaryJsonSerializer
 	/// </summary>
 	public static T? Deserialize<T>(
 		Stream source,
-		JsonSerializerOptions? options = null)
+		JsonSerializerOptions? options = null, BinaryJsonSerializerOptions? binOptions = null)
 	{
 #if NET8_0_OR_GREATER
 		ArgumentNullException.ThrowIfNull(source);
@@ -52,7 +78,7 @@ public static class BinaryJsonSerializer
 
 		var effectiveOptions = CreateOptions(options);
 
-		using var context = BinarySerializationContext.BeginRead();
+		using var context = BinarySerializationContext.BeginRead(binOptions ?? _defaultBinOptions);
 		using var jsonStream = new JsonSegmentReadStream(source, context);
 
 		var result = JsonSerializer.Deserialize<T>(jsonStream, effectiveOptions);
@@ -67,7 +93,7 @@ public static class BinaryJsonSerializer
 	/// </summary>
 	public static async ValueTask<T?> DeserializeAsync<T>(
 		Stream source,
-		JsonSerializerOptions? options = null,
+		JsonSerializerOptions? options = null, BinaryJsonSerializerOptions? binOptions = null,
 		CancellationToken cancellationToken = default)
 	{
 #if NET8_0_OR_GREATER
@@ -81,11 +107,10 @@ public static class BinaryJsonSerializer
 
 		var effectiveOptions = CreateOptions(options);
 
-		using var context = BinarySerializationContext.BeginRead();
+		using var context = BinarySerializationContext.BeginRead(binOptions ?? _defaultBinOptions);
 		using var jsonStream = new JsonSegmentReadStream(source, context);
 
-		var result = await JsonSerializer.DeserializeAsync<T>(
-			jsonStream, effectiveOptions, cancellationToken).ConfigureAwait(false);
+		var result = await JsonSerializer.DeserializeAsync<T>(jsonStream, effectiveOptions, cancellationToken).ConfigureAwait(false);
 
 		await jsonStream.DrainToEndAsync(cancellationToken).ConfigureAwait(false);
 		context.EnsureAllBinaryReferencesConsumed();
@@ -99,7 +124,7 @@ public static class BinaryJsonSerializer
 	public static object? Deserialize(
 		Stream source,
 		Type returnType,
-		JsonSerializerOptions? options = null)
+		JsonSerializerOptions? options = null, BinaryJsonSerializerOptions? binOptions = null)
 	{
 #if NET8_0_OR_GREATER
 		ArgumentNullException.ThrowIfNull(source);
@@ -112,7 +137,7 @@ public static class BinaryJsonSerializer
 
 		var effectiveOptions = CreateOptions(options);
 
-		using var context = BinarySerializationContext.BeginRead();
+		using var context = BinarySerializationContext.BeginRead(binOptions ?? _defaultBinOptions);
 		using var jsonStream = new JsonSegmentReadStream(source, context);
 
 		var result = JsonSerializer.Deserialize(jsonStream, returnType, effectiveOptions);
@@ -128,7 +153,7 @@ public static class BinaryJsonSerializer
 	public static async ValueTask<object?> DeserializeAsync(
 		Stream source,
 		Type returnType,
-		JsonSerializerOptions? options = null,
+		JsonSerializerOptions? options = null, BinaryJsonSerializerOptions? binOptions = null,
 		CancellationToken cancellationToken = default)
 	{
 #if NET8_0_OR_GREATER
@@ -142,7 +167,7 @@ public static class BinaryJsonSerializer
 
 		var effectiveOptions = CreateOptions(options);
 
-		using var context = BinarySerializationContext.BeginRead();
+		using var context = BinarySerializationContext.BeginRead(binOptions ?? _defaultBinOptions);
 		using var jsonStream = new JsonSegmentReadStream(source, context);
 
 		var result = await JsonSerializer.DeserializeAsync(
@@ -163,4 +188,5 @@ public static class BinaryJsonSerializer
 		result.Converters.Insert(0, new BinaryJsonConverterFactory());
 		return result;
 	}
+
 }
