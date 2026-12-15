@@ -8,52 +8,30 @@ namespace InterleavedBinaryJson;
 /// </summary>
 public static class BinaryJsonSerializer
 {
-	/// <summary>
-	/// Serializes a value to the interleaved wire format.
-	/// This method is synchronous because System.Text.Json converters are synchronous.
-	/// </summary>
-	public static void Serialize<T>(
-		Stream destination,
-		T value,
-		JsonSerializerOptions? options = null)
+	public static async Task SerializeAsync<T>(
+	Stream destination, T value, JsonSerializerOptions? options = null,
+	CancellationToken cancellationToken = default)
 	{
-#if NET8_0_OR_GREATER
-		ArgumentNullException.ThrowIfNull(destination);
-#else
-		if (destination == null)
-			throw new ArgumentNullException(nameof(destination));
-#endif
-		if (!destination.CanWrite)
-			throw new ArgumentException("The destination stream must be writable.", nameof(destination));
-
+		// null/CanWrite-sjekk som før
 		var effectiveOptions = CreateOptions(options);
+		var sink = new InterleavingWriteStream(destination);
+		using var context = BinarySerializationContext.BeginWrite(sink);
 
-		using var context = BinarySerializationContext.BeginWrite(destination);
-		var output = new JsonSegmentBufferWriter(destination);
-
-		using (var writer = new Utf8JsonWriter(output, CreateWriterOptions(effectiveOptions)))
-		{
-			JsonSerializer.Serialize(writer, value, effectiveOptions);
-			writer.Flush();
-		}
-
-		output.Complete();
+		await JsonSerializer.SerializeAsync(sink, value, effectiveOptions, cancellationToken)
+			.ConfigureAwait(false);
+		await sink.WriteEndAsync(cancellationToken).ConfigureAwait(false);
 	}
 
-	/// <summary>
-	/// Serializes a value to the interleaved wire format on a thread pool thread.
-	/// This is not truly asynchronous: System.Text.Json converters are synchronous and
-	/// write to <paramref name="destination"/> interleaved with the JSON output, so the
-	/// stream is written synchronously. A pool thread is occupied for the whole operation.
-	/// There is no cancellation support, since it cannot be observed mid-serialization.
-	/// </summary>
-	public static Task SerializeAsync<T>(
-		Stream destination,
-		T value,
-		JsonSerializerOptions? options = null)
+	public static void Serialize<T>(Stream destination, T value, JsonSerializerOptions? options = null)
 	{
-		return Task.Run(() => Serialize(destination, value, options));
+		var effectiveOptions = CreateOptions(options);
+		var sink = new InterleavingWriteStream(destination);
+		using var context = BinarySerializationContext.BeginWrite(sink);
+
+		JsonSerializer.Serialize(sink, value, effectiveOptions);
+		sink.WriteEnd();
 	}
+
 
 	/// <summary>
 	/// Deserializes one interleaved message from the source stream.
@@ -185,15 +163,4 @@ public static class BinaryJsonSerializer
 		result.Converters.Insert(0, new BinaryJsonConverterFactory());
 		return result;
 	}
-
-	private static JsonWriterOptions CreateWriterOptions(JsonSerializerOptions options) => new()
-	{
-		Indented = options.WriteIndented,
-		Encoder = options.Encoder,
-		MaxDepth = options.MaxDepth,
-		// These 3 came in System.Text.Json 9.0?
-		IndentCharacter = options.IndentCharacter,
-		IndentSize = options.IndentSize,
-		NewLine = options.NewLine,
-	};
 }

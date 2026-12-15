@@ -1,39 +1,28 @@
+using InterleavedBinaryJson;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace InterleavedBinaryJson;
-
-/// <summary>
-/// Abstract base converter for byte-oriented types.
-/// Payloads smaller than <see cref="BinaryJsonConverterFactory.MinBinarySegmentSize"/>
-/// are written as inline Base64 JSON; larger payloads use interleaved <c>$binary</c> segments.
-/// </summary>
 internal abstract class BinaryConverter<T> : JsonConverter<T>
 {
-	protected abstract ReadOnlySpan<byte> GetBytes(T value);
+	protected abstract ReadOnlyMemory<byte> GetBytes(T value);
 	protected abstract T FromBytes(byte[] bytes);
 
-	public override void Write(
-		Utf8JsonWriter writer,
-		T value,
-		JsonSerializerOptions options)
+	public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
 	{
 		var bytes = GetBytes(value);
 
-		// Small payloads: write inline Base64 JSON string.
 		if (bytes.Length < BinaryJsonConverterFactory.MinBinarySegmentSize)
 		{
 #if NETSTANDARD2_0
 			writer.WriteStringValue(Convert.ToBase64String(bytes.ToArray()));
 #else
-			writer.WriteStringValue(Convert.ToBase64String(bytes));
+            writer.WriteStringValue(Convert.ToBase64String(bytes.Span));
 #endif
 			return;
 		}
 
-		// Larger payloads: use interleaved binary segment.
-		writer.Flush();
-
+		// No writer.Flush() here. Binaries are queued and InterleavingWriteStream
+		// write it before next JSON-chunk.
 		var id = BinarySerializationContext.Current.WriteBinary(bytes);
 
 		writer.WriteStartObject();
@@ -42,9 +31,9 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	}
 
 	public override T Read(
-		ref Utf8JsonReader reader,
-		Type typeToConvert,
-		JsonSerializerOptions options)
+	ref Utf8JsonReader reader,
+	Type typeToConvert,
+	JsonSerializerOptions options)
 	{
 		// Inline Base64 JSON string (used for small payloads).
 		if (reader.TokenType == JsonTokenType.String)

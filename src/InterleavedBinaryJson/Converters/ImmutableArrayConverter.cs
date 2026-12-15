@@ -5,7 +5,7 @@ namespace InterleavedBinaryJson;
 
 internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<byte>>
 {
-	protected override ReadOnlySpan<byte> GetBytes(ImmutableArray<byte> value) => value.AsSpan();
+	protected override ReadOnlyMemory<byte> GetBytes(ImmutableArray<byte> value) => value.AsMemory();
 	protected override ImmutableArray<byte> FromBytes(byte[] bytes) => ImmutableArray.Create(bytes);
 }
 #endif

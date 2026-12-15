@@ -8,14 +8,14 @@ internal sealed class BinarySerializationContext : IDisposable
 	private static readonly AsyncLocal<BinarySerializationContext?> CurrentSlot = new();
 
 	private readonly BinarySerializationContext? _previous;
-	private readonly Stream? _destination;
+	private readonly InterleavingWriteStream? _sink;
 	private readonly Dictionary<int, byte[]>? _readPayloads;
 	private int _nextId;
 	private bool _disposed;
 
-	private BinarySerializationContext(Stream? destination, bool reading)
+	private BinarySerializationContext(InterleavingWriteStream? sink, bool reading)
 	{
-		_destination = destination;
+		_sink = sink;
 		if (reading)
 			_readPayloads = new Dictionary<int, byte[]>();
 
@@ -25,23 +25,24 @@ internal sealed class BinarySerializationContext : IDisposable
 
 	public static BinarySerializationContext Current =>
 		CurrentSlot.Value ?? throw new InvalidOperationException(
-			"The binary converter can only be used through InterleavedBinaryJsonSerializer.");
+			"The binary converter can only be used through BinaryJsonSerializer.");
 
-	public static BinarySerializationContext BeginWrite(Stream destination) =>
-		new(destination, reading: false);
+	public static BinarySerializationContext BeginWrite(InterleavingWriteStream sink) =>
+		new(sink, reading: false);
 
 	public static BinarySerializationContext BeginRead() =>
-		new(destination: null, reading: true);
+		new(sink: null, reading: true);
 
-	public int WriteBinary(ReadOnlySpan<byte> payload)
+	public int WriteBinary(ReadOnlyMemory<byte> payload)
 	{
-		if (_destination is null)
+		if (_sink is null)
 			throw new InvalidOperationException("This is not a serialization context.");
 
 		var id = checked(++_nextId);
-		SegmentProtocol.WriteBinarySegment(_destination, id, payload);
+		_sink.EnqueueBinary(id, payload);
 		return id;
 	}
+
 
 	public void AddReadPayload(int id, byte[] payload)
 	{

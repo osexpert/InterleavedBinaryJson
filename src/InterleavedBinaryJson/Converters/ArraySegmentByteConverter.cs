@@ -1,9 +1,9 @@
 using System.Text.Json;
 
-namespace InterleavedBinaryJson;
+namespace InterleavedBinaryJson.Converters;
 
 internal sealed class ArraySegmentByteConverter : BinaryConverter<ArraySegment<byte>>
 {
-    protected override ReadOnlySpan<byte> GetBytes(ArraySegment<byte> value) => value.AsSpan();
+    protected override ReadOnlyMemory<byte> GetBytes(ArraySegment<byte> value) => value.AsMemory();
     protected override ArraySegment<byte> FromBytes(byte[] bytes) => new(bytes);
 }

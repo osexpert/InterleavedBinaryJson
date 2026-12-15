@@ -1,7 +1,7 @@
-namespace InterleavedBinaryJson;
+namespace InterleavedBinaryJson.Converters;
 
 internal sealed class BinaryDataConverter : BinaryConverter<BinaryData>
 {
-	protected override ReadOnlySpan<byte> GetBytes(BinaryData value) => value.ToArray();
+	protected override ReadOnlyMemory<byte> GetBytes(BinaryData value) => value;
 	protected override BinaryData FromBytes(byte[] bytes) => BinaryData.FromBytes(bytes);
 }
