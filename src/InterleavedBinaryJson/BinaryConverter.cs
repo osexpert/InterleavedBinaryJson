@@ -7,17 +7,23 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	protected abstract ReadOnlyMemory<byte> GetBytes(T value);
 	protected abstract T FromBytes(byte[] bytes);
 
+	/// <summary>
+	/// The value read from a JSON <c>null</c>. Only reached for non-nullable value types, because
+	/// System.Text.Json never passes <c>null</c> to a converter of a reference type. Matches
+	/// System.Text.Json: <c>Memory&lt;byte&gt;</c> and <c>ReadOnlyMemory&lt;byte&gt;</c> override this to
+	/// return an empty value, while the other types reject <c>null</c>.
+	/// </summary>
+	protected virtual T ReadNull() =>
+		throw new JsonException($"The JSON value 'null' cannot be converted to {typeof(T)}.");
+
+
 	public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
 	{
 		var bytes = GetBytes(value);
 		var ctx = BinarySerializationContext.Current;
 		if (bytes.Length < ctx.BinOptions.MinBinarySegmentSize)
 		{
-#if NETSTANDARD2_0
-			writer.WriteStringValue(Convert.ToBase64String(bytes.ToArray()));
-#else
-            writer.WriteStringValue(Convert.ToBase64String(bytes.Span));
-#endif
+			writer.WriteBase64StringValue(bytes.Span);
 			return;
 		}
 
@@ -31,17 +37,17 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	}
 
 	public override T Read(
-	ref Utf8JsonReader reader,
-	Type typeToConvert,
-	JsonSerializerOptions options)
+		ref Utf8JsonReader reader,
+		Type typeToConvert,
+		JsonSerializerOptions options)
 	{
+		if (reader.TokenType == JsonTokenType.Null)
+			return ReadNull();
+
 		// Inline Base64 JSON string (used for small payloads).
 		if (reader.TokenType == JsonTokenType.String)
 		{
-			var base64 = reader.GetString();
-			if (base64 is null)
-				throw new JsonException("Expected a Base64 string value.");
-			return FromBytes(Convert.FromBase64String(base64));
+			return FromBytes(reader.GetBytesFromBase64());
 		}
 
 		// Interleaved binary segment reference (used for larger payloads).

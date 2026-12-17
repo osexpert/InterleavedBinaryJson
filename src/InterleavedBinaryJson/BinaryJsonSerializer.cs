@@ -178,7 +178,18 @@ public static class BinaryJsonSerializer
 		return result;
 	}
 
-	private static JsonSerializerOptions CreateOptions(JsonSerializerOptions? options)
+	// Building a JsonSerializerOptions is expensive: System.Text.Json caches converters and type
+	// metadata per instance, so a fresh instance per call rebuilds all of it. Cache the effective
+	// options instead. NOTE: later changes to a caller's options instance are not picked up.
+	private static readonly JsonSerializerOptions _defaultEffectiveOptions = BuildOptions(null);
+	private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<JsonSerializerOptions, JsonSerializerOptions> _effectiveOptionsCache = new();
+
+	private static JsonSerializerOptions CreateOptions(JsonSerializerOptions? options) => 
+		options is null
+           ? _defaultEffectiveOptions
+           : _effectiveOptionsCache.GetValue(options, o => BuildOptions(o));
+
+	private static JsonSerializerOptions BuildOptions(JsonSerializerOptions? options)
 	{
 		var result = options is null
 			? new JsonSerializerOptions()
