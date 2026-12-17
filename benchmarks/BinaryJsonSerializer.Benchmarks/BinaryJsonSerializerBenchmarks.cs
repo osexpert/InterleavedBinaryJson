@@ -1,16 +1,8 @@
+
+using System.Diagnostics;
 using System.Text.Json;
-using BenchmarkDotNet.Attributes;
-using BenchmarkDotNet.Configs;
-using BenchmarkDotNet.Running;
 
 namespace InterleavedBinaryJson.Benchmarks;
-
-// Run:  dotnet run -c Release -- --filter "*"
-//   (or e.g. --filter "*SingleBlob*" to run a single class)
-//
-// Each benchmark group (Serialize, SerializeAsync, Deserialize, DeserializeAsync) uses STJ as its baseline,
-// so the Ratio column shows BinaryJsonSerializer relative to System.Text.Json (below 1.00 = faster).
-// STJ serializes byte[] as Base64 in JSON, which is what BinaryJsonSerializer replaces.
 
 public sealed class Blob
 {
@@ -25,32 +17,143 @@ public sealed class BlobList
 
 public static class Program
 {
-	public static void Main(string[] args) =>
-		BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
+	public static async Task Main(string[] args)
+	{
+		// Run with: dotnet run -c Release
+		// Optional filter argument, e.g.: dotnet run -c Release -- SingleBlob
+		string? filter = args.FirstOrDefault();
+
+		if (filter == null || nameof(SingleBlobBenchmarks).Contains(filter, StringComparison.OrdinalIgnoreCase))
+			await SingleBlobBenchmarks.RunAllAsync();
+
+		if (filter == null || nameof(ManyBlobsBenchmarks).Contains(filter, StringComparison.OrdinalIgnoreCase))
+			await ManyBlobsBenchmarks.RunAllAsync();
+	}
 }
 
-/// <summary>An object with a single byte[] property, ranging from below the threshold up to 16 MB.</summary>
-[MemoryDiagnoser]
-[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
-[ShortRunJob]
+/// <summary>Central benchmark runner that performs warmup, executes tests, and prints a BenchmarkDotNet-style table.</summary>
+public static class QuickBench
+{
+	public record Entry(string Category, string Method, string Params, bool IsBaseline, Func<Task> Action);
+
+	public static async Task RunSuiteAsync(string suiteName, IEnumerable<Entry> entries, int iterations = 1, bool warmup = true)
+	{
+		Console.WriteLine($"\n// * {suiteName} (Iterations: {iterations}, Warmup: {warmup}) *");
+		PrintHeader();
+
+		var groups = entries.GroupBy(e => (e.Params, e.Category));
+
+		foreach (var group in groups)
+		{
+			double? baselineMeanMs = null;
+
+			foreach (var entry in group)
+			{
+				// 1. Warmup iteration (discarded) for JIT compilation and internal caches
+				if (warmup)
+				{
+					await entry.Action();
+				}
+
+				// 2. Collect garbage after warmup and before measurements
+				GC.Collect();
+				GC.WaitForPendingFinalizers();
+				GC.Collect();
+
+				// 3. Measure execution time and allocated memory
+				long memBefore = GC.GetAllocatedBytesForCurrentThread();
+				var sw = Stopwatch.StartNew();
+
+				for (int i = 0; i < iterations; i++)
+				{
+					await entry.Action();
+				}
+
+				sw.Stop();
+				long memAfter = GC.GetAllocatedBytesForCurrentThread();
+
+				double meanMs = sw.Elapsed.TotalMilliseconds / iterations;
+				long allocBytes = Math.Max(0, (memAfter - memBefore) / iterations);
+
+				if (entry.IsBaseline)
+					baselineMeanMs = meanMs;
+
+				string ratio = baselineMeanMs is > 0
+					? $"{meanMs / baselineMeanMs.Value:F2}"
+					: (entry.IsBaseline ? "1.00" : "N/A");
+
+				Console.WriteLine(
+					$"| {entry.Method,-22} | {entry.Category,-16} | {entry.Params,-18} | {FormatTime(meanMs),12} | {ratio,6} | {FormatBytes(allocBytes),10} |");
+			}
+
+			PrintSeparator();
+		}
+	}
+
+	private static void PrintHeader()
+	{
+		PrintSeparator();
+		Console.WriteLine($"| {"Method",-22} | {"Categories",-16} | {"Params",-18} | {"Mean",12} | {"Ratio",6} | {"Allocated",10} |");
+		PrintSeparator();
+	}
+
+	private static void PrintSeparator() =>
+		Console.WriteLine($"|-{new string('-', 22)}-|-{new string('-', 16)}-|-{new string('-', 18)}-|-{new string('-', 12)}:|-{new string('-', 6)}:|-{new string('-', 10)}:|");
+
+	private static string FormatTime(double ms) => ms switch
+	{
+		< 0.001 => $"{ms * 1_000_000:F1} ns",
+		< 1.0 => $"{ms * 1_000:F2} us",
+		< 1000.0 => $"{ms:F3} ms",
+		_ => $"{ms / 1000.0:F3} s"
+	};
+
+	private static string FormatBytes(long bytes) => bytes switch
+	{
+		< 1024 => $"{bytes} B",
+		< 1024 * 1024 => $"{bytes / 1024.0:F2} KB",
+		_ => $"{bytes / (1024.0 * 1024.0):F2} MB"
+	};
+}
+
 public class SingleBlobBenchmarks
 {
-	[Params(16, 1_024, 65_536, 1_048_576, 16_777_216)]
-	public int PayloadSize { get; set; }
-
 	private Blob _value = null!;
 	private byte[] _stjWire = null!;
 	private byte[] _bjsWire = null!;
-
-	// Reused between invocations so we measure serialization rather than output stream allocation.
 	private readonly MemoryStream _stjOut = new();
 	private readonly MemoryStream _bjsOut = new();
 
-	[GlobalSetup]
-	public void Setup()
+	public static async Task RunAllAsync()
 	{
-		var data = new byte[PayloadSize];
+		int[] payloadSizes = new[] { 16, 1_024, 65_536, 1_048_576, 16_777_216 };
+		var entries = new List<QuickBench.Entry>();
+
+		foreach (var size in payloadSizes)
+		{
+			var bench = new SingleBlobBenchmarks();
+			bench.Setup(size);
+			string paramLabel = $"Size={size}";
+
+			entries.Add(new("Serialize", nameof(Stj_Serialize), paramLabel, true, () => { bench.Stj_Serialize(); return Task.CompletedTask; }));
+			entries.Add(new("Serialize", nameof(Bjs_Serialize), paramLabel, false, () => { bench.Bjs_Serialize(); return Task.CompletedTask; }));
+
+			entries.Add(new("SerializeAsync", nameof(Stj_SerializeAsync), paramLabel, true, bench.Stj_SerializeAsync));
+			entries.Add(new("SerializeAsync", nameof(Bjs_SerializeAsync), paramLabel, false, bench.Bjs_SerializeAsync));
+
+			entries.Add(new("Deserialize", nameof(Stj_Deserialize), paramLabel, true, () => { bench.Stj_Deserialize(); return Task.CompletedTask; }));
+			entries.Add(new("Deserialize", nameof(Bjs_Deserialize), paramLabel, false, () => { bench.Bjs_Deserialize(); return Task.CompletedTask; }));
+
+			entries.Add(new("DeserializeAsync", nameof(Stj_DeserializeAsync), paramLabel, true, bench.Stj_DeserializeAsync));
+			entries.Add(new("DeserializeAsync", nameof(Bjs_DeserializeAsync), paramLabel, false, bench.Bjs_DeserializeAsync));
+		}
+
+		await QuickBench.RunSuiteAsync(nameof(SingleBlobBenchmarks), entries, iterations: 1, warmup: true);
+	}
+
+	public void Setup(int payloadSize)
+	{
+		var data = new byte[payloadSize];
 		new Random(42).NextBytes(data);
 		_value = new Blob { Data = data };
 
@@ -60,101 +163,68 @@ public class SingleBlobBenchmarks
 		BinaryJsonSerializer.Serialize(wire, _value);
 		_bjsWire = wire.ToArray();
 
-		// Sanity check: both implementations must produce the same result when deserialized,
-		// otherwise we would be comparing different things.
 		var fromStj = JsonSerializer.Deserialize<Blob>(_stjWire)!;
 		var fromBjs = BinaryJsonSerializer.Deserialize<Blob>(new MemoryStream(_bjsWire))!;
 		if (!fromStj.Data.AsSpan().SequenceEqual(fromBjs.Data))
 			throw new InvalidOperationException("Roundtrip results do not match.");
 
-		Console.WriteLine($"[PayloadSize={PayloadSize}] wire: STJ {_stjWire.Length} B, BJS {_bjsWire.Length} B");
+		Console.WriteLine($"[PayloadSize={payloadSize}] wire: STJ {_stjWire.Length} B, BJS {_bjsWire.Length} B");
 	}
 
-	// ---------- Serialize ----------
-
-	[BenchmarkCategory("Serialize"), Benchmark(Baseline = true)]
-	public void Stj_Serialize()
-	{
-		_stjOut.SetLength(0);
-		JsonSerializer.Serialize(_stjOut, _value);
-	}
-
-	[BenchmarkCategory("Serialize"), Benchmark]
-	public void Bjs_Serialize()
-	{
-		_bjsOut.SetLength(0);
-		BinaryJsonSerializer.Serialize(_bjsOut, _value);
-	}
-
-	// ---------- SerializeAsync ----------
-
-	[BenchmarkCategory("SerializeAsync"), Benchmark(Baseline = true)]
-	public async Task Stj_SerializeAsync()
-	{
-		_stjOut.SetLength(0);
-		await JsonSerializer.SerializeAsync(_stjOut, _value);
-	}
-
-	[BenchmarkCategory("SerializeAsync"), Benchmark]
-	public async Task Bjs_SerializeAsync()
-	{
-		_bjsOut.SetLength(0);
-		await BinaryJsonSerializer.SerializeAsync(_bjsOut, _value);
-	}
-
-	// ---------- Deserialize ----------
-
-	[BenchmarkCategory("Deserialize"), Benchmark(Baseline = true)]
-	public Blob? Stj_Deserialize() =>
-		JsonSerializer.Deserialize<Blob>(new MemoryStream(_stjWire));
-
-	[BenchmarkCategory("Deserialize"), Benchmark]
-	public Blob? Bjs_Deserialize() =>
-		BinaryJsonSerializer.Deserialize<Blob>(new MemoryStream(_bjsWire));
-
-	// ---------- DeserializeAsync ----------
-
-	[BenchmarkCategory("DeserializeAsync"), Benchmark(Baseline = true)]
-	public async Task<Blob?> Stj_DeserializeAsync() =>
-		await JsonSerializer.DeserializeAsync<Blob>(new MemoryStream(_stjWire));
-
-	[BenchmarkCategory("DeserializeAsync"), Benchmark]
-	public async Task<Blob?> Bjs_DeserializeAsync() =>
-		await BinaryJsonSerializer.DeserializeAsync<Blob>(new MemoryStream(_bjsWire));
+	public void Stj_Serialize() { _stjOut.SetLength(0); JsonSerializer.Serialize(_stjOut, _value); }
+	public void Bjs_Serialize() { _bjsOut.SetLength(0); BinaryJsonSerializer.Serialize(_bjsOut, _value); }
+	public async Task Stj_SerializeAsync() { _stjOut.SetLength(0); await JsonSerializer.SerializeAsync(_stjOut, _value); }
+	public async Task Bjs_SerializeAsync() { _bjsOut.SetLength(0); await BinaryJsonSerializer.SerializeAsync(_bjsOut, _value); }
+	public Blob? Stj_Deserialize() => JsonSerializer.Deserialize<Blob>(new MemoryStream(_stjWire));
+	public Blob? Bjs_Deserialize() => BinaryJsonSerializer.Deserialize<Blob>(new MemoryStream(_bjsWire));
+	public async Task<Blob?> Stj_DeserializeAsync() => await JsonSerializer.DeserializeAsync<Blob>(new MemoryStream(_stjWire));
+	public async Task<Blob?> Bjs_DeserializeAsync() => await BinaryJsonSerializer.DeserializeAsync<Blob>(new MemoryStream(_bjsWire));
 }
 
-/// <summary>
-/// Multiple small blobs in a single message. This makes the framing overhead per binary segment visible,
-/// and is where the MinBinarySegmentSize threshold has the greatest impact.
-/// </summary>
-[MemoryDiagnoser]
-[GroupBenchmarksBy(BenchmarkLogicalGroupRule.ByCategory)]
-[CategoriesColumn]
-[ShortRunJob]
 public class ManyBlobsBenchmarks
 {
-	[Params(1_000)]
-	public int ItemCount { get; set; }
-
-	// 40 is below the default threshold (50), so it is also serialized as Base64 by BinaryJsonSerializer.
-	[Params(40, 200, 1_024)]
-	public int ItemSize { get; set; }
-
 	private BlobList _value = null!;
 	private byte[] _stjWire = null!;
 	private byte[] _bjsWire = null!;
 	private readonly MemoryStream _stjOut = new();
 	private readonly MemoryStream _bjsOut = new();
 
-	[GlobalSetup]
-	public void Setup()
+	public static async Task RunAllAsync()
+	{
+		int itemCount = 1_000;
+		int[] itemSizes = new[] { 40, 200, 1_024 };
+		var entries = new List<QuickBench.Entry>();
+
+		foreach (var itemSize in itemSizes)
+		{
+			var bench = new ManyBlobsBenchmarks();
+			bench.Setup(itemCount, itemSize);
+			string paramLabel = $"N={itemCount}, S={itemSize}";
+
+			entries.Add(new("Serialize", nameof(Stj_Serialize), paramLabel, true, () => { bench.Stj_Serialize(); return Task.CompletedTask; }));
+			entries.Add(new("Serialize", nameof(Bjs_Serialize), paramLabel, false, () => { bench.Bjs_Serialize(); return Task.CompletedTask; }));
+
+			entries.Add(new("SerializeAsync", nameof(Stj_SerializeAsync), paramLabel, true, bench.Stj_SerializeAsync));
+			entries.Add(new("SerializeAsync", nameof(Bjs_SerializeAsync), paramLabel, false, bench.Bjs_SerializeAsync));
+
+			entries.Add(new("Deserialize", nameof(Stj_Deserialize), paramLabel, true, () => { bench.Stj_Deserialize(); return Task.CompletedTask; }));
+			entries.Add(new("Deserialize", nameof(Bjs_Deserialize), paramLabel, false, () => { bench.Bjs_Deserialize(); return Task.CompletedTask; }));
+
+			entries.Add(new("DeserializeAsync", nameof(Stj_DeserializeAsync), paramLabel, true, bench.Stj_DeserializeAsync));
+			entries.Add(new("DeserializeAsync", nameof(Bjs_DeserializeAsync), paramLabel, false, bench.Bjs_DeserializeAsync));
+		}
+
+		await QuickBench.RunSuiteAsync(nameof(ManyBlobsBenchmarks), entries, iterations: 1, warmup: true);
+	}
+
+	public void Setup(int itemCount, int itemSize)
 	{
 		var random = new Random(42);
 		_value = new BlobList
 		{
-			Items = Enumerable.Range(0, ItemCount).Select(_ =>
+			Items = Enumerable.Range(0, itemCount).Select(_ =>
 			{
-				var item = new byte[ItemSize];
+				var item = new byte[itemSize];
 				random.NextBytes(item);
 				return item;
 			}).ToList()
@@ -172,50 +242,16 @@ public class ManyBlobsBenchmarks
 			!fromStj.Items.Zip(fromBjs.Items).All(p => p.First.AsSpan().SequenceEqual(p.Second)))
 			throw new InvalidOperationException("Roundtrip results do not match.");
 
-		Console.WriteLine($"[ItemSize={ItemSize}] wire: STJ {_stjWire.Length} B, BJS {_bjsWire.Length} B");
+		Console.WriteLine($"[ItemSize={itemSize}] wire: STJ {_stjWire.Length} B, BJS {_bjsWire.Length} B");
 	}
 
-	[BenchmarkCategory("Serialize"), Benchmark(Baseline = true)]
-	public void Stj_Serialize()
-	{
-		_stjOut.SetLength(0);
-		JsonSerializer.Serialize(_stjOut, _value);
-	}
+	public void Stj_Serialize() { _stjOut.SetLength(0); JsonSerializer.Serialize(_stjOut, _value); }
+	public void Bjs_Serialize() { _bjsOut.SetLength(0); BinaryJsonSerializer.Serialize(_bjsOut, _value); }
+	public async Task Stj_SerializeAsync() { _stjOut.SetLength(0); await JsonSerializer.SerializeAsync(_stjOut, _value); }
+	public async Task Bjs_SerializeAsync() { _bjsOut.SetLength(0); await BinaryJsonSerializer.SerializeAsync(_bjsOut, _value); }
+	public BlobList? Stj_Deserialize() => JsonSerializer.Deserialize<BlobList>(new MemoryStream(_stjWire));
+	public BlobList? Bjs_Deserialize() => BinaryJsonSerializer.Deserialize<BlobList>(new MemoryStream(_bjsWire));
 
-	[BenchmarkCategory("Serialize"), Benchmark]
-	public void Bjs_Serialize()
-	{
-		_bjsOut.SetLength(0);
-		BinaryJsonSerializer.Serialize(_bjsOut, _value);
-	}
-
-	[BenchmarkCategory("SerializeAsync"), Benchmark(Baseline = true)]
-	public async Task Stj_SerializeAsync()
-	{
-		_stjOut.SetLength(0);
-		await JsonSerializer.SerializeAsync(_stjOut, _value);
-	}
-
-	[BenchmarkCategory("SerializeAsync"), Benchmark]
-	public async Task Bjs_SerializeAsync()
-	{
-		_bjsOut.SetLength(0);
-		await BinaryJsonSerializer.SerializeAsync(_bjsOut, _value);
-	}
-
-	[BenchmarkCategory("Deserialize"), Benchmark(Baseline = true)]
-	public BlobList? Stj_Deserialize() =>
-		JsonSerializer.Deserialize<BlobList>(new MemoryStream(_stjWire));
-
-	[BenchmarkCategory("Deserialize"), Benchmark]
-	public BlobList? Bjs_Deserialize() =>
-		BinaryJsonSerializer.Deserialize<BlobList>(new MemoryStream(_bjsWire));
-
-	[BenchmarkCategory("DeserializeAsync"), Benchmark(Baseline = true)]
-	public async Task<BlobList?> Stj_DeserializeAsync() =>
-		await JsonSerializer.DeserializeAsync<BlobList>(new MemoryStream(_stjWire));
-
-	[BenchmarkCategory("DeserializeAsync"), Benchmark]
-	public async Task<BlobList?> Bjs_DeserializeAsync() =>
-		await BinaryJsonSerializer.DeserializeAsync<BlobList>(new MemoryStream(_bjsWire));
+	public async Task<BlobList?> Stj_DeserializeAsync() => await JsonSerializer.DeserializeAsync<BlobList>(new MemoryStream(_stjWire));
+	public async Task<BlobList?> Bjs_DeserializeAsync() => await BinaryJsonSerializer.DeserializeAsync<BlobList>(new MemoryStream(_bjsWire));
 }

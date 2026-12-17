@@ -131,8 +131,7 @@ internal sealed class JsonSegmentReadStream : Stream
                     return 0;
 
                 default:
-                    throw new InvalidDataException(
-                        $"Unknown interleaved segment type: 0x{segmentType:X2}.");
+                    throw new InvalidDataException($"Unknown interleaved segment type: 0x{segmentType:X2}.");
             }
         }
     }
@@ -157,8 +156,7 @@ internal sealed class JsonSegmentReadStream : Stream
 		{
 			if (_jsonBytesRemaining > 0)
 			{
-				var read = await _source.ReadAsync(buffer, offset, Math.Min(count, (int)_jsonBytesRemaining), cancellationToken)
-					.ConfigureAwait(false);
+				var read = await _source.ReadAsync(buffer, offset, Math.Min(count, (int)_jsonBytesRemaining), cancellationToken).ConfigureAwait(false);
 
 				if (read == 0)
 					throw new EndOfStreamException("Unexpected end of JSON segment.");
@@ -228,8 +226,7 @@ internal sealed class JsonSegmentReadStream : Stream
 			if (_jsonBytesRemaining > 0)
 			{
 				var count = (int)Math.Min(buffer.Length, _jsonBytesRemaining);
-				var read = await _source.ReadAsync(buffer[..count], cancellationToken)
-					.ConfigureAwait(false);
+				var read = await _source.ReadAsync(buffer[..count], cancellationToken).ConfigureAwait(false);
 
 				if (read == 0)
 					throw new EndOfStreamException("Unexpected end of JSON segment.");

@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
 
 namespace InterleavedBinaryJson;
 
@@ -12,7 +14,7 @@ internal static class VarInt
 	public const int MaxBytes = 5;
 
 	/// <summary>Writes an unsigned 32-bit value as a varint and returns the number of bytes written.</summary>
-	public static int WriteUInt32(Span<byte> buffer, uint value)
+	private static int WriteUInt32(Span<byte> buffer, uint value)
 	{
 		if (buffer.Length < MaxBytes)
 			throw new ArgumentException("Buffer is too small for a VarInt.", nameof(buffer));
@@ -24,11 +26,12 @@ internal static class VarInt
 			value >>= 7;
 		}
 		buffer[index++] = (byte)value;
+
 		return index;
 	}
 
 	/// <summary>Reads an unsigned 32-bit varint and returns the value plus bytes consumed.</summary>
-	public static uint ReadUInt32(ReadOnlySpan<byte> buffer, out int bytesRead)
+	private static uint ReadUInt32(ReadOnlySpan<byte> buffer, out int bytesRead)
 	{
 		uint result = 0;
 		var shift = 0;
@@ -54,14 +57,19 @@ internal static class VarInt
 	/// <summary>Writes a signed 32-bit value as a zigzag-encoded varint.</summary>
 	public static int WriteInt32(Span<byte> buffer, int value)
 	{
-		uint zigzag = (uint)((value << 1) ^ (value >> 31));
-		return WriteUInt32(buffer, zigzag);
+		if (value < 0)
+			throw new ArgumentException("Value less than 0");
+		return WriteUInt32(buffer, (uint)value);
 	}
 
 	/// <summary>Reads a zigzag-encoded varint as a signed 32-bit value.</summary>
 	public static int ReadInt32(ReadOnlySpan<byte> buffer, out int bytesRead)
 	{
 		uint zigzag = ReadUInt32(buffer, out bytesRead);
-		return (int)(zigzag >> 1) ^ -(int)(zigzag & 1U);
+		if (zigzag > int.MaxValue)
+			throw new ArgumentException("Value more than int.MaxValue");
+		return (int)zigzag;
 	}
+
+
 }

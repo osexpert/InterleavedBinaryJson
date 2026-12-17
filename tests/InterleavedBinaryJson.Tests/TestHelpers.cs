@@ -20,16 +20,7 @@ namespace InterleavedBinaryJson.Tests
 					break;
 			}
 
-			ulong zigzag = 0;
-			int shift = 0;
-			for (var i = 0; i < bytesRead; i++)
-			{
-				zigzag |= (ulong)(buffer[i] & 0x7F) << shift;
-				if ((buffer[i] & 0x80) == 0)
-					break;
-				shift += 7;
-			}
-			return (int)(zigzag >> 1) ^ -(int)(zigzag & 1U);
+			return VarInt.ReadInt32(buffer, out var read);
 		}
 
 		public static string ExtractJson(byte[] wire)
@@ -53,14 +44,7 @@ namespace InterleavedBinaryJson.Tests
 #if NET8_0_OR_GREATER
 					input.ReadExactly(bytes);
 #else
-					int totalRead = 0;
-					while (totalRead < bytes.Length)
-					{
-						var read = input.Read(bytes, totalRead, bytes.Length - totalRead);
-						if (read == 0)
-							throw new EndOfStreamException();
-						totalRead += read;
-					}
+					input.ReadExactly(bytes);
 #endif
 
 #if NET48

@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace InterleavedBinaryJson.Tests;
 
@@ -44,17 +45,10 @@ public sealed class BinaryJsonSerializerTestsAsync
 		return await BinaryJsonSerializer.DeserializeAsync<T>(stream);
 	}
 
-	// Zigzag + 7-bit varint, same as VarInt.WriteInt64.
-	private static byte[] Varint(long value)
+	private static byte[] Varint(int value)
 	{
-		var zigzag = (ulong)((value << 1) ^ (value >> 63));
-		var bytes = new List<byte>();
-		while (zigzag >= 0x80UL)
-		{
-			bytes.Add((byte)(zigzag | 0x80UL));
-			zigzag >>= 7;
-		}
-		bytes.Add((byte)zigzag);
+		var bytes = new byte[VarInt.MaxBytes];
+		VarInt.WriteInt32(bytes, value);
 		return bytes.ToArray();
 	}
 
@@ -284,23 +278,55 @@ public sealed class BinaryJsonSerializerTestsAsync
 	[TestMethod]
 	public async Task MultipleMessagesOnOneStream_AreReadBackInOrder()
 	{
-		var first = RandomBytes(1000, seed: 1);
-		var second = RandomBytes(10, seed: 2);
-		var third = RandomBytes(5000, seed: 3);
+		// BSTJ _does_ know the end (E), BUT since the read stream buffer read fixed amount per read,  then we can read past the E.
+		// Since STJ has similar limitation...I think this is fine (no better, no worse).
+//		return Assert.ThrowsExactlyAsync<InvalidDataException>(async () =>
+			{
+			var first = RandomBytes(1000, seed: 1);
+			var second = RandomBytes(10, seed: 2);
+			var third = RandomBytes(5000, seed: 3);
 
-		var stream = new MemoryStream();
-		await BinaryJsonSerializer.SerializeAsync(stream, first);
-		await BinaryJsonSerializer.SerializeAsync(stream, second);
-		await BinaryJsonSerializer.SerializeAsync(stream, third);
+			var stream = new MemoryStream();
+			await BinaryJsonSerializer.SerializeAsync(stream, first);
+			await BinaryJsonSerializer.SerializeAsync(stream, second);
+			await BinaryJsonSerializer.SerializeAsync(stream, third);
 
-		stream.Position = 0;
-		var firstResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
-		var secondResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
-		var thirdResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+			stream.Position = 0;
+			var firstResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+			var secondResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+			var thirdResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
 
-		CollectionAssert.AreEqual(first, firstResult);
-		CollectionAssert.AreEqual(second, secondResult);
-		CollectionAssert.AreEqual(third, thirdResult);
+			CollectionAssert.AreEqual(first, firstResult);
+			CollectionAssert.AreEqual(second, secondResult);
+			CollectionAssert.AreEqual(third, thirdResult);
+		}
+		//);
+	}
+
+	[TestMethod]
+	public Task MultipleMessagesOnOneStream_AreReadBackInOrder_STJ()
+	{
+		// STJ does not know the end of the JSON, and can read past when desser.
+		return Assert.ThrowsExactlyAsync<JsonException>(async () =>
+		{
+			var first = RandomBytes(1000, seed: 1);
+			var second = RandomBytes(10, seed: 2);
+			var third = RandomBytes(5000, seed: 3);
+
+			var stream = new MemoryStream();
+			await JsonSerializer.SerializeAsync(stream, first);
+			await JsonSerializer.SerializeAsync(stream, second);
+			await JsonSerializer.SerializeAsync(stream, third);
+
+			stream.Position = 0;
+			var firstResult = await JsonSerializer.DeserializeAsync<byte[]>(stream);
+			var secondResult = await JsonSerializer.DeserializeAsync<byte[]>(stream);
+			var thirdResult = await JsonSerializer.DeserializeAsync<byte[]>(stream);
+
+			CollectionAssert.AreEqual(first, firstResult);
+			CollectionAssert.AreEqual(second, secondResult);
+			CollectionAssert.AreEqual(third, thirdResult);
+		});
 	}
 
 	[TestMethod]

@@ -37,12 +37,12 @@ var binOptions = new BinaryJsonSerializerOptions
 
 ## Wire format
 
-All integers are 32-bit signed, zigzag encoded and written as 7-bit VarInts (1–5 bytes).
+All integers are 32-bit unsigned, written as 7-bit VarInts (1–5 bytes).
 
 | Segment | Layout |
 |---|---|
-| JSON (`J`) | `J` + `VarInt32 JSON length` + JSON UTF-8 bytes |
-| Binary (`B`) | `B` + `VarInt32 ID` + `VarInt32 payload length` + payload bytes |
+| JSON (`J`) | `J` + `VarUInt32 JSON length` + JSON UTF-8 bytes |
+| Binary (`B`) | `B` + `VarUInt32 ID` + `VarUInt32 payload length` + payload bytes |
 | End (`E`) | `E` |
 
 Rules:
@@ -54,10 +54,9 @@ Rules:
 Example: serializing a root `byte[] { 1, 2, 3 }` with `MinBinarySegmentSize = 0`:
 
 ```text
-42 02 06 01 02 03                      B, id=1, length=3, payload 01 02 03
-4A 1A 7B 22 24 62 69 6E 61 72 79 22   J, length=13, {"$binary
-3A 31 7D                               ":1}
-45                                     E
+42 01 03 01 02 03                              B, id=1, length=3, payload 01 02 03
+4A 0D 7B 22 24 62 69 6E 61 72 79 22 3A 31 7D   J, length=13, {"$binary":1}
+45                                             E
 ```
 
 A typical object with two large properties is written as:
