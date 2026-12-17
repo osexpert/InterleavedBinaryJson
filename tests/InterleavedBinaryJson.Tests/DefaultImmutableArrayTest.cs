@@ -1,4 +1,4 @@
-﻿#if NET8_0_OR_GREATER
+﻿﻿#if NET8_0_OR_GREATER
 using System.Collections.Immutable;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -38,66 +38,55 @@ public sealed class DefaultImmutableArrayTests
 
 
     [TestMethod]
-    public void Default_Serialize_DoesNotThrow_AndWritesEmptyInlineString()
+    public void Default_Serialize_ThrowsLikeStj()
     {
-        var stream = new MemoryStream();
-
-        BinaryJsonSerializer.Serialize(stream, new Holder());
-
-        var text = Encoding.UTF8.GetString(stream.ToArray());
-        StringAssert.Contains(text, "\"Data\":null}");
+        // System.Text.Json throws InvalidOperationException for default(ImmutableArray<byte>);
+        // we match that exactly — no deviation.
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            using var stream = new MemoryStream();
+            BinaryJsonSerializer.Serialize(stream, new Holder());
+        });
     }
 
     [TestMethod]
-    public async Task Default_SerializeAsync_DoesNotThrow_AndWritesEmptyInlineString()
+    public async Task Default_SerializeAsync_ThrowsLikeStj()
     {
-        var stream = new MemoryStream();
-
-        await BinaryJsonSerializer.SerializeAsync(stream, new Holder());
-
-        var text = Encoding.UTF8.GetString(stream.ToArray());
-        StringAssert.Contains(text, "\"Data\":null}");
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+        {
+            using var stream = new MemoryStream();
+            await BinaryJsonSerializer.SerializeAsync(stream, new Holder());
+        });
     }
 
     [TestMethod]
-    public void Default_Roundtrip_ReadsBackAsEmptyNonDefault()
+    public void Default_Roundtrip_ThrowsLikeStj()
     {
-        var stream = new MemoryStream();
-        BinaryJsonSerializer.Serialize(stream, new Holder());
-        stream.Position = 0;
-
-        var result = BinaryJsonSerializer.Deserialize<Holder>(stream);
-
-        Assert.IsNotNull(result);
-        Assert.IsTrue(result.Data.IsDefault, "Expected default array.");
-     //   Assert.AreEqual(0, result.Data.Length);
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            using var stream = new MemoryStream();
+            BinaryJsonSerializer.Serialize(stream, new Holder());
+        });
     }
 
     [TestMethod]
-    public async Task Default_RoundtripAsync_ReadsBackAsEmptyNonDefault()
+    public async Task Default_RoundtripAsync_ThrowsLikeStj()
     {
-        var stream = new MemoryStream();
-        await BinaryJsonSerializer.SerializeAsync(stream, new Holder());
-        stream.Position = 0;
-
-        var result = await BinaryJsonSerializer.DeserializeAsync<Holder>(stream);
-
-        Assert.IsNotNull(result);
-        Assert.IsTrue(result.Data.IsDefault, "Expected default array.");
-        //Assert.AreEqual(0, result.Data.Length);
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () =>
+        {
+            using var stream = new MemoryStream();
+            await BinaryJsonSerializer.SerializeAsync(stream, new Holder());
+        });
     }
 
     [TestMethod]
-    public void Default_AsRoot_Roundtrips()
+    public void Default_AsRoot_ThrowsLikeStj()
     {
-        var stream = new MemoryStream();
-        BinaryJsonSerializer.Serialize(stream, default(ImmutableArray<byte>));
-        stream.Position = 0;
-
-        var result = BinaryJsonSerializer.Deserialize<ImmutableArray<byte>>(stream);
-
-        Assert.IsTrue(result.IsDefault);
-        //Assert.AreEqual(0, result.Length);
+        Assert.ThrowsExactly<InvalidOperationException>(() =>
+        {
+            using var stream = new MemoryStream();
+            BinaryJsonSerializer.Serialize(stream, default(ImmutableArray<byte>));
+        });
     }
 }
 #endif

@@ -156,14 +156,13 @@ public sealed class TestBinaryTypes
 #endif
 
 	[TestMethod]
-	public void Serialize_Deserialize_ArraySegmentByteDef_RoundTrip()
+	public void Serialize_Deserialize_ArraySegmentByteDef_Throws()
 	{
 		var original = new ArraySegmentByteWrapper { Value = default(ArraySegment<byte>) };
 		using var stream = new MemoryStream();
-		BinaryJsonSerializer.Serialize(stream, original);
-		stream.Position = 0;
-		var actual = BinaryJsonSerializer.Deserialize<ArraySegmentByteWrapper>(stream)!;
-		CollectionAssert.AreEqual(new byte[] { }, actual.Value.ToArray());
+		var ex = Assert.ThrowsExactly<InvalidOperationException>(() =>
+			BinaryJsonSerializer.Serialize(stream, original));
+		StringAssert.Contains(ex.Message, "underlying array is null");
 	}
 
 	[TestMethod]

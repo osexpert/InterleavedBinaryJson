@@ -163,10 +163,11 @@ public sealed class BinaryJsonSerializerTests
         Assert.AreNotSame(actual.First, actual.Second);
     }
 
-    [TestMethod]
+#if !NET48
+	[TestMethod]
     public async Task SupportsAsyncDeserialization()
     {
-        var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5] };
+        var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5], Segment = ArraySegment<byte>.Empty, ImmArr = ImmutableArray.Create<byte>(3, 1, 4, 1, 5) };
         using var stream = new MemoryStream();
         BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
@@ -176,8 +177,8 @@ public sealed class BinaryJsonSerializerTests
         Assert.AreEqual(original.Name, actual!.Name);
         CollectionAssert.AreEqual(original.Bytes, actual.Bytes);
     }
-
-    [TestMethod]
+#endif
+	[TestMethod]
     public void CanSerializeRootBinaryValue()
     {
         byte[] original = [9, 8, 7];

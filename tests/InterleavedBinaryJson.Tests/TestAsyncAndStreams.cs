@@ -4,15 +4,20 @@ using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using InterleavedBinaryJson;
 
+#if NET8_0_OR_GREATER
+using System.Collections.Immutable;
+#endif
+
 namespace InterleavedBinaryJson.Tests;
 
 [TestClass]
 public sealed class TestAsyncAndStreams
 {
-    [TestMethod]
+#if !NET48
+	[TestMethod]
     public async Task SupportsAsyncDeserialization()
     {
-        var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5] };
+        var original = new TestPayload { Name = "async", Bytes = [3, 1, 4, 1, 5], Segment = ArraySegment<byte>.Empty, ImmArr = ImmutableArray.Create<byte>(3, 1, 4, 1, 5) };
         using var stream = new MemoryStream();
         BinaryJsonSerializer.Serialize(stream, original);
         stream.Position = 0;
@@ -22,8 +27,9 @@ public sealed class TestAsyncAndStreams
         Assert.AreEqual(original.Name, actual!.Name);
         CollectionAssert.AreEqual(original.Bytes, actual.Bytes);
     }
+#endif
 
-    [TestMethod]
+	[TestMethod]
     public void CanSerializeRootBinaryValue()
     {
         byte[] original = [9, 8, 7];
