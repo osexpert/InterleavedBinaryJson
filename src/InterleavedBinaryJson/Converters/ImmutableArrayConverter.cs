@@ -16,7 +16,8 @@ internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<b
 
 	protected override ImmutableArray<byte> FromBytes(byte[] bytes) => ImmutableArray.Create(bytes);
 
-	protected override int GetLength(ImmutableArray<byte> value) => value.IsDefault
+	protected override int GetLength(ImmutableArray<byte> value) =>
+		value.IsDefault
 			? throw new InvalidOperationException(
 				"This operation cannot be performed on a default instance of ImmutableArray<T>. " +
 				"Consider initializing the array, or checking the ImmutableArray<T>.IsDefault property.")

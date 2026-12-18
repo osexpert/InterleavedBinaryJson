@@ -34,11 +34,11 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 		if (typeToConvert == typeof(byte[]))
 			return new ByteArrayConverter();
 		if (typeToConvert == typeof(Memory<byte>))
-			return new MemoryByteConverter();
+			return new MemoryConverter();
 		if (typeToConvert == typeof(ReadOnlyMemory<byte>))
-			return new ReadOnlyMemoryByteConverter();
+			return new ReadOnlyMemoryConverter();
 		if (typeToConvert == typeof(ArraySegment<byte>))
-			return new ArraySegmentByteConverter();
+			return new ArraySegmentConverter();
 		if (typeToConvert == typeof(BinaryData))
 			return new BinaryDataConverter();
 		if (typeToConvert == typeof(ReadOnlySequence<byte>))

@@ -13,15 +13,19 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	{
 		writer.WriteBase64StringValue(GetBytes(value).Span);
 	}
+
 	protected virtual T ReadDefault(
 		ref Utf8JsonReader reader,
 		Type typeToConvert,
 		JsonSerializerOptions options)
 	{
+		if (reader.TokenType == JsonTokenType.Null)
+			return ReadNull();
+
 		if (reader.TokenType == JsonTokenType.String)
 			return FromBytes(reader.GetBytesFromBase64());
 
-		throw new JsonException("Expected a binary reference object or default."); // base&4, array etc.
+		throw new JsonException("Expected a binary reference object or default."); // base64, array etc.
 	}
 
 	/// <summary>
@@ -40,7 +44,6 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		var ctx = BinarySerializationContext.Current;
 		if (length < ctx.BinOptions.MinBinarySegmentSize)
 		{
-			//writer.WriteBase64StringValue(GetBytes(value).Span);
 			WriteDefault(writer, value, options);
 			return;
 		}
@@ -60,16 +63,6 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		Type typeToConvert,
 		JsonSerializerOptions options)
 	{
-		//if (reader.TokenType == JsonTokenType.Null)
-		//	return ReadNull();
-
-		// Inline Base64 JSON string (used for small payloads).
-		//if (reader.TokenType == JsonTokenType.String)
-		//{
-			
-		//	//return FromBytes(reader.GetBytesFromBase64());
-		//}
-
 		// Interleaved binary segment reference (used for larger payloads).
 		if (reader.TokenType == JsonTokenType.StartObject)
 		{
@@ -90,6 +83,5 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		}
 
 		return ReadDefault(ref reader, typeToConvert, options);
-		//
 	}
 }

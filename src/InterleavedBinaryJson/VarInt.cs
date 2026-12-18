@@ -54,7 +54,7 @@ internal static class VarInt
 		throw new FormatException("Incomplete VarInt.");
 	}
 
-	/// <summary>Writes a signed 32-bit value as a zigzag-encoded varint.</summary>
+	/// <summary>Writes a signed 32-bit value as unsigned varint.</summary>
 	public static int WriteInt32(Span<byte> buffer, int value)
 	{
 		if (value < 0)
@@ -62,13 +62,13 @@ internal static class VarInt
 		return WriteUInt32(buffer, (uint)value);
 	}
 
-	/// <summary>Reads a zigzag-encoded varint as a signed 32-bit value.</summary>
+	/// <summary>Reads a unsigned varint as a signed 32-bit value.</summary>
 	public static int ReadInt32(ReadOnlySpan<byte> buffer, out int bytesRead)
 	{
-		uint zigzag = ReadUInt32(buffer, out bytesRead);
-		if (zigzag > int.MaxValue)
-			throw new ArgumentException("Value more than int.MaxValue");
-		return (int)zigzag;
+		uint value = ReadUInt32(buffer, out bytesRead);
+		if (value > int.MaxValue)
+			throw new FormatException("Value more than int.MaxValue");
+		return (int)value;
 	}
 
 

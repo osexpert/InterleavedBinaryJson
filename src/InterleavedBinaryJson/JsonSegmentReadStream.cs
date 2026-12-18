@@ -375,7 +375,7 @@ internal sealed class JsonSegmentReadStream : Stream
 		return VarInt.ReadInt32(_varintBuffer, out _);
 	}
 
-	private async Task<int> ReadInt32Async(CancellationToken cancellationToken)
+	private async ValueTask<int> ReadInt32Async(CancellationToken cancellationToken)
 	{
 		await ReadVarIntAsync(cancellationToken).ConfigureAwait(false);
 		return VarInt.ReadInt32(_varintBuffer, out _);
@@ -389,7 +389,7 @@ internal sealed class JsonSegmentReadStream : Stream
 		return length;
 	}
 
-	private async Task<int> ReadInt32LengthAsync(CancellationToken cancellationToken)
+	private async ValueTask<int> ReadInt32LengthAsync(CancellationToken cancellationToken)
 	{
 		var length = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
 		if (length < 0)

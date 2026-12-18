@@ -57,7 +57,7 @@ public sealed class VarIntTests
 	[TestMethod]
 	public void ReadInt32_LargestValid5ByteEncoding_IsIntMinValue()
 	{
-		Assert.Throws<ArgumentException>(() =>
+		Assert.Throws<FormatException>(() =>
 		{
 			// zigzag(int.MinValue) = 0xFFFFFFFF
 			var bytes = new byte[] { 0xFF, 0xFF, 0xFF, 0xFF, 0x0F };
