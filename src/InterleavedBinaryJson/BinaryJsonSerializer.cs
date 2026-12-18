@@ -14,7 +14,7 @@ public static class BinaryJsonSerializer
 {
 	private readonly static BinaryJsonSerializerOptions _defaultBinOptions = new();
 
-	public static async Task SerializeAsync<T>(
+	public static async ValueTask SerializeAsync<T>(
 		Stream destination, 
 		T value, 
 		JsonSerializerOptions? options = null, 

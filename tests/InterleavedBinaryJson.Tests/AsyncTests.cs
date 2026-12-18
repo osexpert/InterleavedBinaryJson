@@ -391,8 +391,8 @@ public sealed class BinaryJsonSerializerTestsAsync
 		using var cts = new CancellationTokenSource();
 		cts.Cancel();
 
-		await Assert.ThrowsAsync<OperationCanceledException>(() =>
-			BinaryJsonSerializer.SerializeAsync(new MemoryStream(), RandomBytes(1000), cancellationToken: cts.Token));
+		await Assert.ThrowsAsync<OperationCanceledException>(async () =>
+			await BinaryJsonSerializer.SerializeAsync(new MemoryStream(), RandomBytes(1000), cancellationToken: cts.Token));
 	}
 
 	[TestMethod]

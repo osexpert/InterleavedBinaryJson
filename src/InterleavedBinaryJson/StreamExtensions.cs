@@ -19,7 +19,7 @@ internal static class StreamExtensions
 		}
 	}
 
-	internal static async Task ReadExactlyAsync(
+	internal static async ValueTask ReadExactlyAsync(
 		this Stream stream,
 		byte[] buffer,
 		CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ internal static class StreamExtensions
         }
     }
 
-	internal static async Task ReadExactlyAsync(
+	internal static async ValueTask ReadExactlyAsync(
 		this Stream stream,
 		Memory<byte> buffer,
 		CancellationToken cancellationToken)
