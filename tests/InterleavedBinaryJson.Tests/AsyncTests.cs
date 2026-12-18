@@ -280,27 +280,24 @@ public sealed class BinaryJsonSerializerTestsAsync
 	{
 		// BSTJ _does_ know the end (E), BUT since the read stream buffer read fixed amount per read,  then we can read past the E.
 		// Since STJ has similar limitation...I think this is fine (no better, no worse).
-//		return Assert.ThrowsExactlyAsync<InvalidDataException>(async () =>
-			{
-			var first = RandomBytes(1000, seed: 1);
-			var second = RandomBytes(10, seed: 2);
-			var third = RandomBytes(5000, seed: 3);
+		// Update: changed back to original unbuffered read.
+		var first = RandomBytes(1000, seed: 1);
+		var second = RandomBytes(10, seed: 2);
+		var third = RandomBytes(5000, seed: 3);
 
-			var stream = new MemoryStream();
-			await BinaryJsonSerializer.SerializeAsync(stream, first);
-			await BinaryJsonSerializer.SerializeAsync(stream, second);
-			await BinaryJsonSerializer.SerializeAsync(stream, third);
+		var stream = new MemoryStream();
+		await BinaryJsonSerializer.SerializeAsync(stream, first);
+		await BinaryJsonSerializer.SerializeAsync(stream, second);
+		await BinaryJsonSerializer.SerializeAsync(stream, third);
 
-			stream.Position = 0;
-			var firstResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
-			var secondResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
-			var thirdResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+		stream.Position = 0;
+		var firstResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+		var secondResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
+		var thirdResult = await BinaryJsonSerializer.DeserializeAsync<byte[]>(stream);
 
-			CollectionAssert.AreEqual(first, firstResult);
-			CollectionAssert.AreEqual(second, secondResult);
-			CollectionAssert.AreEqual(third, thirdResult);
-		}
-		//);
+		CollectionAssert.AreEqual(first, firstResult);
+		CollectionAssert.AreEqual(second, secondResult);
+		CollectionAssert.AreEqual(third, thirdResult);
 	}
 
 	[TestMethod]

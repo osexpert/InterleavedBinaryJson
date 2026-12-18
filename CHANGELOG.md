@@ -1,3 +1,9 @@
+## 0.0.6
+- Change to VarUInt32
+- Performance tuning
+- Match behaviour (limitations) with STJ for ArraySegment and ImmutableArray (fail the same ways if ArraySegment<byte>.Array is null or ImmutableArray<byte>.IsDefault = true)
+- Fix default serialization of ArraySegment<byte> and ImmutableArray<byte>: serialize as array, not base64.
+
 ## 0.0.5
 - Change serialization to use a stream, to support Async serialization.
 - Add BinaryJsonSerializerOptions

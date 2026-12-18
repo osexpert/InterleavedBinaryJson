@@ -107,3 +107,9 @@ This is an explicit list of CLR types, not a hook into every custom converter th
 - A failed serialization can leave a partial message without an `E` terminator.
 - Headers are read one byte at a time. For unbuffered sources (`NetworkStream`, an unbuffered `FileStream`), wrap the stream in a `BufferedStream`. When several messages share a stream, use the same `BufferedStream` instance for all of them, since it can read ahead past `E`.
 - Supported targets are `netstandard2.0`, `netstandard2.1` and `net8.0` or later.
+
+## Differences from STJ
+
+- STJ supports serialization of `ImmutableArray<byte>`, but not deserialization. We support both.
+- We support both serialization and deserialization of `ReadOnlySequence<byte>`. STJ does not.
+- We can deserialize multiple sequential messages from the same stream, since the end marker (`E`) delimit each message. STJ read past the end of the message and fail.
