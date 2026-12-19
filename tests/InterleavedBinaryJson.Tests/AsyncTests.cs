@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Collections.Immutable;
 using System.Text.Json;
 
@@ -444,7 +444,7 @@ public sealed class BinaryJsonSerializerTestsAsync
 	[TestMethod]
 	public async Task ReferenceToMissingBinary_ThrowsInvalidData()
 	{
-		var bytes = JsonFrame("{\"$binary\":7}").Concat(End).ToArray();
+		var bytes = JsonFrame("{\"$bin\":7}").Concat(End).ToArray();
 
 		await Assert.ThrowsAsync<InvalidDataException>(() => DeserializeAsyncFromBytes<byte[]>(bytes));
 		Assert.Throws<InvalidDataException>(() => DeserializeSync<byte[]>(bytes));
@@ -468,7 +468,7 @@ public sealed class BinaryJsonSerializerTestsAsync
 		var payload = new byte[] { 1, 2, 3 };
 		var bytes = BinaryFrame(1, payload)
 			.Concat(BinaryFrame(1, payload))
-			.Concat(JsonFrame("{\"$binary\":1}"))
+			.Concat(JsonFrame("{\"$bin\":1}"))
 			.Concat(End)
 			.ToArray();
 

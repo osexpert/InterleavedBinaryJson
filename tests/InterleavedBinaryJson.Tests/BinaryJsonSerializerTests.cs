@@ -65,7 +65,7 @@ public sealed class BinaryJsonSerializerTests
         var json = TestHelpers.ExtractJson(wire);
 
         Assert.IsTrue(json.Contains("\"NullBytes\":null", StringComparison.Ordinal));
-        // Empty array (0 bytes < 100) is serialized as inline Base64, not $binary
+        // Empty array (0 bytes < 100) is serialized as inline Base64, not $bin
         Assert.IsTrue(json.Contains("\"EmptyBytes\":\"\"", StringComparison.Ordinal));
 
         stream.Position = 0;
@@ -89,10 +89,10 @@ public sealed class BinaryJsonSerializerTests
         BinaryJsonSerializer.Serialize(stream, original);
 
         var wire = stream.ToArray();
-        // Verify no $binary segment was written for the empty array
+        // Verify no $bin segment was written for the empty array
         var json = TestHelpers.ExtractJson(wire);
-        Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
-            "Empty array should not produce a $binary segment");
+        Assert.IsFalse(json.Contains("$bin", StringComparison.Ordinal),
+            "Empty array should not produce a $bin segment");
     }
 
     [TestMethod]
@@ -110,8 +110,8 @@ public sealed class BinaryJsonSerializerTests
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
-        Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
-            "Large array should produce a $binary segment");
+        Assert.IsTrue(json.Contains("$bin", StringComparison.Ordinal),
+            "Large array should produce a $bin segment");
 
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
@@ -130,9 +130,9 @@ public sealed class BinaryJsonSerializerTests
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
-        // Both small arrays use inline Base64, no $binary segments
-        Assert.IsFalse(json.Contains("$binary", StringComparison.Ordinal),
-            "Small arrays should not produce $binary segments");
+        // Both small arrays use inline Base64, no $bin segments
+        Assert.IsFalse(json.Contains("$bin", StringComparison.Ordinal),
+            "Small arrays should not produce $bin segments");
         Assert.IsTrue(json.Contains("\"First\":\"AQID\"", StringComparison.Ordinal));
         Assert.IsTrue(json.Contains("\"Second\":\"AQID\"", StringComparison.Ordinal));
 
@@ -153,8 +153,8 @@ public sealed class BinaryJsonSerializerTests
         BinaryJsonSerializer.Serialize(stream, original);
 
         var json = TestHelpers.ExtractJson(stream.ToArray());
-        Assert.IsTrue(json.Contains("$binary", StringComparison.Ordinal),
-            "Large arrays should produce $binary segments");
+        Assert.IsTrue(json.Contains("$bin", StringComparison.Ordinal),
+            "Large arrays should produce $bin segments");
 
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;

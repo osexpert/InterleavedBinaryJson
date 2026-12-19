@@ -1,6 +1,6 @@
 # InterleavedBinaryJson
 
-A serializer that writes JSON and binary payloads as interleaved, framed stream segments. Large `byte[]`-like values are sent as raw bytes instead of Base64 inside the JSON, and the JSON only contains a small `{"$binary":id}` reference.
+A serializer that writes JSON and binary payloads as interleaved, framed stream segments. Large `byte[]`-like values are sent as raw bytes instead of Base64 inside the JSON, and the JSON only contains a small `{"$bin":id}` reference.
 
 ## API
 
@@ -47,7 +47,7 @@ All integers are 32-bit unsigned, written as 7-bit VarInts (1–5 bytes).
 
 Rules:
 
-- Binary segments are always written **before** the `J` segment that contains their `{"$binary":id}` reference. JSON that precedes the reference in the same `J` segment is written after the binary segment.
+- Binary segments are always written **before** the `J` segment that contains their `{"$bin":id}` reference. JSON that precedes the reference in the same `J` segment is written after the binary segment.
 - IDs start at 1 for each message. Every occurrence gets a new ID; there is no deduplication.
 - The reader accepts any interleaving as long as each binary segment arrives before the JSON that refers to it.
 
@@ -55,7 +55,7 @@ Example: serializing a root `byte[] { 1, 2, 3 }` with `MinBinarySegmentSize = 0`
 
 ```text
 42 01 03 01 02 03                              B, id=1, length=3, payload 01 02 03
-4A 0D 7B 22 24 62 69 6E 61 72 79 22 3A 31 7D   J, length=13, {"$binary":1}
+4A 0D 7B 22 24 62 69 6E 22 3A 31 7D   J, length=12, {"$bin":1}
 45                                             E
 ```
 
@@ -64,7 +64,7 @@ A typical object with two large properties is written as:
 ```text
 B | id=1 | length | <image bytes>
 B | id=2 | length | <document bytes>
-J | length | {"Name":"demo","Image":{"$binary":1},"Document":{"$binary":2}}
+J | length | {"Name":"demo","Image":{"$bin":1},"Document":{"$bin":2}}
 E
 ```
 
@@ -86,8 +86,8 @@ This is an explicit list of CLR types, not a hook into every custom converter th
 
 ## How it works
 
-- **Writing:** the serializer wraps the destination in an `InterleavingWriteStream` and hands it to `System.Text.Json`. When a converter meets a large payload, it queues a reference to the bytes on that stream and writes `{"$binary":id}`. Whenever `System.Text.Json` flushes a buffer to the stream, all queued binaries are written first as `B` segments, then the JSON buffer as one `J` segment.
-- **Reading:** `JsonSegmentReadStream` hides segment headers from `System.Text.Json`. When it meets a `B` segment it reads the payload into a `byte[]` and registers it by ID, then continues until it has JSON bytes to return. A converter resolves `{"$binary":id}` from that registry.
+- **Writing:** the serializer wraps the destination in an `InterleavingWriteStream` and hands it to `System.Text.Json`. When a converter meets a large payload, it queues a reference to the bytes on that stream and writes `{"$bin":id}`. Whenever `System.Text.Json` flushes a buffer to the stream, all queued binaries are written first as `B` segments, then the JSON buffer as one `J` segment.
+- **Reading:** `JsonSegmentReadStream` hides segment headers from `System.Text.Json`. When it meets a `B` segment it reads the payload into a `byte[]` and registers it by ID, then continues until it has JSON bytes to return. A converter resolves `{"$bin":id}` from that registry.
 - After deserialization the reader drains the stream to the `E` segment and rejects binary segments that no JSON referred to.
 
 ## Errors

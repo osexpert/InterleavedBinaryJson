@@ -57,7 +57,7 @@ public sealed class TestAsyncAndStreams
         var json = TestHelpers.ExtractJson(wire);
 
         StringAssert.Contains(json, "\"NullBytes\":null");
-        // Empty array (0 bytes < 100) is serialized as inline Base64, not $binary
+        // Empty array (0 bytes < 100) is serialized as inline Base64, not $bin
         StringAssert.Contains(json, "\"EmptyBytes\":\"\"");
 
         stream.Position = 0;
@@ -82,8 +82,8 @@ public sealed class TestAsyncAndStreams
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
-        Assert.IsFalse(json.Contains("$binary"),
-            "Empty array should not produce a $binary segment");
+        Assert.IsFalse(json.Contains("$bin"),
+            "Empty array should not produce a $bin segment");
     }
 
     [TestMethod]
@@ -101,8 +101,8 @@ public sealed class TestAsyncAndStreams
 
         var wire = stream.ToArray();
         var json = TestHelpers.ExtractJson(wire);
-        StringAssert.Contains(json, "$binary",
-            "Large array should produce a $binary segment");
+        StringAssert.Contains(json, "$bin",
+            "Large array should produce a $bin segment");
 
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<NullablePayload>(stream)!;
@@ -120,8 +120,8 @@ public sealed class TestAsyncAndStreams
         BinaryJsonSerializer.Serialize(stream, original);
 
         var json = TestHelpers.ExtractJson(stream.ToArray());
-        Assert.IsFalse(json.Contains("$binary"),
-            "Small arrays should not produce $binary segments");
+        Assert.IsFalse(json.Contains("$bin"),
+            "Small arrays should not produce $bin segments");
 
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;
@@ -141,8 +141,8 @@ public sealed class TestAsyncAndStreams
         BinaryJsonSerializer.Serialize(stream, original);
 
         var json = TestHelpers.ExtractJson(stream.ToArray());
-        StringAssert.Contains(json, "$binary",
-            "Large arrays should produce $binary segments");
+        StringAssert.Contains(json, "$bin",
+            "Large arrays should produce $bin segments");
 
         stream.Position = 0;
         var actual = BinaryJsonSerializer.Deserialize<RepeatedPayload>(stream)!;

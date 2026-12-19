@@ -55,15 +55,15 @@ internal sealed class BinarySerializationContext : IDisposable
 			throw new InvalidOperationException("This is not a deserialization context.");
 
 		if (id <= 0)
-			throw new InvalidDataException($"Invalid binary segment ID: {id}.");
+			throw new InvalidDataException($"Invalid binary segment id: {id}.");
 
 #if NETSTANDARD2_0
 		if (_readPayloads.ContainsKey(id))
-			throw new InvalidDataException($"Duplicate binary segment ID: {id}.");
+			throw new InvalidDataException($"Duplicate binary segment id: {id}.");
 		_readPayloads.Add(id, payload);
 #else
 		if (!_readPayloads.TryAdd(id, payload))
-            throw new InvalidDataException($"Duplicate binary segment ID: {id}.");
+            throw new InvalidDataException($"Duplicate binary segment id: {id}.");
 #endif
 	}
 

@@ -54,7 +54,7 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		var id = ctx.WriteBinary(bytes);
 
 		writer.WriteStartObject();
-		writer.WriteNumber("$binary", id);
+		writer.WriteNumber("$bin", id);
 		writer.WriteEndObject();
 	}
 
@@ -67,12 +67,12 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		if (reader.TokenType == JsonTokenType.StartObject)
 		{
 			if (!reader.Read() || reader.TokenType != JsonTokenType.PropertyName ||
-				!reader.ValueTextEquals("$binary"u8))
-				throw new JsonException("Expected the '$binary' property.");
+				!reader.ValueTextEquals("$bin"u8))
+				throw new JsonException("Expected the '$bin' property.");
 
 			if (!reader.Read() || reader.TokenType != JsonTokenType.Number ||
 				!reader.TryGetInt32(out var id) || id <= 0)
-				throw new JsonException("Expected a positive integer binary segment ID.");
+				throw new JsonException("Expected a positive integer binary segment id.");
 
 			if (!reader.Read() || reader.TokenType != JsonTokenType.EndObject)
 				throw new JsonException("Unexpected content in binary reference object.");

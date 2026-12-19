@@ -1,3 +1,7 @@
+## 0.0.7
+- Change keyword from '$binary' to '$bin' (shorter, just like '$ref')
+- Avoid ToArray() on json and payload in NETSTANDARD2.0 (use MemoryMarshal.TryGetArray)
+
 ## 0.0.6
 - Change to VarUInt32
 - Performance tuning
