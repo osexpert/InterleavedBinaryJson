@@ -25,7 +25,7 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		if (reader.TokenType == JsonTokenType.String)
 			return FromBytes(reader.GetBytesFromBase64());
 
-		throw new JsonException("Expected a binary reference object or default."); // base64, array etc.
+		throw new JsonException("Expected a binary reference object or base64.");
 	}
 
 	/// <summary>
