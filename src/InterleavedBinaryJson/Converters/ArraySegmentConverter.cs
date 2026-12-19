@@ -25,7 +25,7 @@ internal sealed class ArraySegmentConverter : BinaryConverter<ArraySegment<byte>
 			return new ArraySegment<byte>(list.ToArray());
 		}
 
-		throw new JsonException($"Unexpected token {reader.TokenType} when parsing.");
+		throw new JsonException($"Unexpected token {reader.TokenType} when parsing ArraySegment<byte>.");
 	}
 
 	protected override void WriteDefault(Utf8JsonWriter writer, ArraySegment<byte> value, JsonSerializerOptions options)

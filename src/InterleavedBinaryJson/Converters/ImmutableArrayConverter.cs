@@ -10,8 +10,8 @@ internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<b
 	protected override ReadOnlyMemory<byte> GetBytes(ImmutableArray<byte> value) =>
 		value.IsDefault
 			? throw new InvalidOperationException(
-				"This operation cannot be performed on a default instance of ImmutableArray<T>. " +
-				"Consider initializing the array, or checking the ImmutableArray<T>.IsDefault property.")
+				"This operation cannot be performed on a default instance of ImmutableArray<byte>. " +
+				"Consider initializing the array, or checking the ImmutableArray<byte>.IsDefault property.")
 			: value.AsMemory();
 
 	protected override ImmutableArray<byte> FromBytes(byte[] bytes) => ImmutableArray.Create(bytes);
@@ -19,8 +19,8 @@ internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<b
 	protected override int GetLength(ImmutableArray<byte> value) =>
 		value.IsDefault
 			? throw new InvalidOperationException(
-				"This operation cannot be performed on a default instance of ImmutableArray<T>. " +
-				"Consider initializing the array, or checking the ImmutableArray<T>.IsDefault property.")
+				"This operation cannot be performed on a default instance of ImmutableArray<byte>. " +
+				"Consider initializing the array, or checking the ImmutableArray<byte>.IsDefault property.")
 			: value.Length;
 
 	protected override ImmutableArray<byte> ReadDefault(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
@@ -33,7 +33,7 @@ internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<b
 			return builder.ToImmutable();
 		}
 
-		throw new JsonException($"Unexpected token {reader.TokenType} when parsing.");
+		throw new JsonException($"Unexpected token {reader.TokenType} when parsing ImmutableArray<byte>.");
 	}
 
 	protected override void WriteDefault(Utf8JsonWriter writer, ImmutableArray<byte> value, JsonSerializerOptions options)

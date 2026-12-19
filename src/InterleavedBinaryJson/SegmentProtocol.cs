@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace InterleavedBinaryJson;
 
 /// <summary>
@@ -12,53 +14,69 @@ internal static class SegmentProtocol
 	public const byte BinarySegment = (byte)'B';
 	public const byte EndSegment = (byte)'E';
 
-	public static void WriteJsonSegment(Stream stream, ReadOnlySpan<byte> json)
+#if NETSTANDARD2_0
+	public static void WriteJsonSegment(Stream stream, ReadOnlyMemory<byte> json)
 	{
-		if (json.Length > int.MaxValue)
-			throw new InvalidDataException("JSON segment is too large.");
-
 		stream.WriteByte(JsonSegment);
 
-#if NETSTANDARD2_0
-		byte[] lengthBuffer = new byte[VarInt.MaxBytes];
-		var lengthWritten = VarInt.WriteInt32(lengthBuffer, json.Length);
-		stream.Write(lengthBuffer, 0, lengthWritten);
+		byte[] buffer = new byte[VarInt.MaxBytes];
 
-		byte[] jsonArray = json.ToArray();
-		stream.Write(jsonArray, 0, jsonArray.Length);
-#else
-        Span<byte> lengthBuffer = stackalloc byte[VarInt.MaxBytes];
-        var lengthWritten = VarInt.WriteInt32(lengthBuffer, json.Length);
-        stream.Write(lengthBuffer[..lengthWritten]);
-        stream.Write(json);
-#endif
+		var lengthWritten = VarInt.WriteInt32(buffer, json.Length);
+		stream.Write(buffer, 0, lengthWritten);
+
+		if (MemoryMarshal.TryGetArray(json, out var seg))
+			stream.Write(seg.Array, seg.Offset, seg.Count);
+		else
+		{
+			byte[] jsonArray = json.ToArray();
+			stream.Write(jsonArray, 0, jsonArray.Length);
+		}
 	}
+#endif
 
-	public static void WriteBinarySegment(Stream stream, int id, ReadOnlySpan<byte> payload)
+#if !NETSTANDARD2_0
+	public static void WriteJsonSegment(Stream stream, ReadOnlySpan<byte> json)
+	{
+		stream.WriteByte(JsonSegment);
+
+		Span<byte> buffer = stackalloc byte[VarInt.MaxBytes];
+
+		var lengthWritten = VarInt.WriteInt32(buffer, json.Length);
+		stream.Write(buffer[..lengthWritten]);
+		stream.Write(json);
+	}
+#endif
+
+	public static void WriteBinarySegment(Stream stream, int id, ReadOnlyMemory<byte> payload)
 	{
 		stream.WriteByte(BinarySegment);
 
 #if NETSTANDARD2_0
-		byte[] idBuffer = new byte[VarInt.MaxBytes];
-		var idWritten = VarInt.WriteInt32(idBuffer, id);
-		stream.Write(idBuffer, 0, idWritten);
+		byte[] buffer = new byte[VarInt.MaxBytes];
 
-		byte[] lengthBuffer = new byte[VarInt.MaxBytes];
-		var lengthWritten = VarInt.WriteInt32(lengthBuffer, payload.Length);
-		stream.Write(lengthBuffer, 0, lengthWritten);
+		var idWritten = VarInt.WriteInt32(buffer, id);
+		stream.Write(buffer, 0, idWritten);
 
-		byte[] payloadArray = payload.ToArray();
-		stream.Write(payloadArray, 0, payloadArray.Length);
+		var lengthWritten = VarInt.WriteInt32(buffer, payload.Length);
+		stream.Write(buffer, 0, lengthWritten);
+
+		if (MemoryMarshal.TryGetArray(payload, out var seg))
+			stream.Write(seg.Array, seg.Offset, seg.Count);
+		else
+		{
+			byte[] payloadArray = payload.ToArray();
+			stream.Write(payloadArray, 0, payloadArray.Length);
+		}
 #else
-        Span<byte> idBuffer = stackalloc byte[VarInt.MaxBytes];
-        var idWritten = VarInt.WriteInt32(idBuffer, id);
-        stream.Write(idBuffer[..idWritten]);
+        Span<byte> buffer = stackalloc byte[VarInt.MaxBytes];
 
-        Span<byte> lengthBuffer = stackalloc byte[VarInt.MaxBytes];
-        var lengthWritten = VarInt.WriteInt32(lengthBuffer, payload.Length);
-        stream.Write(lengthBuffer[..lengthWritten]);
+        var idWritten = VarInt.WriteInt32(buffer, id);
+        stream.Write(buffer[..idWritten]);
 
-        stream.Write(payload);
+        var lengthWritten = VarInt.WriteInt32(buffer, payload.Length);
+        stream.Write(buffer[..lengthWritten]);
+
+        stream.Write(payload.Span);
 #endif
 	}
 

@@ -74,10 +74,16 @@ internal sealed class InterleavingWriteStream : Stream
 		while (_pendingBinaries.Count > 0)
 		{
 			var (id, data) = _pendingBinaries.Dequeue();
-			SegmentProtocol.WriteBinarySegment(_inner, id, data.Span);
+			SegmentProtocol.WriteBinarySegment(_inner, id, data);
 		}
 		if (count > 0)
+		{
+#if NETSTANDARD2_0
+			SegmentProtocol.WriteJsonSegment(_inner, buffer.AsMemory(offset, count));
+#else
 			SegmentProtocol.WriteJsonSegment(_inner, buffer.AsSpan(offset, count));
+#endif
+		}
 	}
 
 #if !NETSTANDARD2_0
@@ -86,7 +92,7 @@ internal sealed class InterleavingWriteStream : Stream
 		while (_pendingBinaries.Count > 0)
 		{
 			var (id, data) = _pendingBinaries.Dequeue();
-			SegmentProtocol.WriteBinarySegment(_inner, id, data.Span);
+			SegmentProtocol.WriteBinarySegment(_inner, id, data);
 		}
 		if (buffer.Length > 0)
 			SegmentProtocol.WriteJsonSegment(_inner, buffer);
