@@ -2,16 +2,18 @@
 
 public class BinaryJsonSerializerOptions
 {
-	/// <summary>
-	/// Byte arrays smaller than this are serialized as inline Base64 JSON strings
-	/// instead of an interleaved <c>$binary</c> segment, because the framing overhead
-	/// (~30+ bytes) would make the wire format larger than Base64 for small payloads.
-	/// </summary>
 
-	public int MinBinarySegmentSize { get; set; } = 50;
+    /// <summary>
+    /// In bytes. Byte arrays smaller than this are serialized as inline Base64 JSON strings
+    /// instead of an interleaved binary segment. Default: 50
+    /// </summary>
+	public int BinarySerializationThreshold { get; set; } = 50;
 
 	/// <summary>
-	/// 256MB
+	/// In bytes. Maximum binary payload size allowed during deserialization. Default: 256 MB
 	/// </summary>
-	public int MaxBinaryPayloadLength { get; set; } = 256 * 1024 * 1024;
+	public int BinaryDeserializationLimit { get; set; } = 1024 * 1024 * 256;
+
+
+	public Func<string, bool>? BinaryStringSerialization { get; set; }
 }

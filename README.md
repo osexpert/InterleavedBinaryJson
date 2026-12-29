@@ -25,15 +25,17 @@ All methods take optional `JsonSerializerOptions` and `BinaryJsonSerializerOptio
 ```csharp
 var binOptions = new BinaryJsonSerializerOptions
 {
-    MinBinarySegmentSize = 50,                  // default
-    MaxBinaryPayloadLength = 256 * 1024 * 1024, // default, 256 MB
+    BinarySerializationThreshold = 50,                        // default, 50 bytes
+    BinaryDeserializationLimit = 1024 * 1024 * 256,           // default, 256 MB
+    BinaryStringSerialization = null,                         // default: all strings inline
 };
 ```
 
 | Option | Meaning |
 |---|---|
-| `MinBinarySegmentSize` | Payloads smaller than this are written as an ordinary inline Base64 JSON string. Framing overhead makes a binary segment larger than Base64 for small payloads; the crossover is around 50 bytes. |
-| `MaxBinaryPayloadLength` | Largest single binary payload. The reader rejects larger frames before allocating anything, so a corrupt or hostile stream cannot make it allocate gigabytes. |
+| `BinarySerializationThreshold` | Byte arrays smaller than this (in bytes) are written as an ordinary inline Base64 JSON string. Framing overhead makes a binary segment larger than Base64 for small payloads; the crossover is around 50 bytes. |
+| `BinaryDeserializationLimit` | Largest single binary payload (in bytes). The reader rejects larger frames before allocating anything, so a corrupt or hostile stream cannot make it allocate gigabytes. |
+| `BinaryStringSerialization` | Optional `Func<string, bool>` that decides whether a string should be written as an interleaved binary segment (`{"$bin":id}`) instead of inline JSON. Default: `null` (all strings inline). Return `true` for strings that should use binary segments. |
 
 ## Wire format
 
@@ -51,7 +53,7 @@ Rules:
 - IDs start at 1 for each message. Every occurrence gets a new ID; there is no deduplication.
 - The reader accepts any interleaving as long as each binary segment arrives before the JSON that refers to it.
 
-Example: serializing a root `byte[] { 1, 2, 3 }` with `MinBinarySegmentSize = 0`:
+Example: serializing a root `byte[] { 1, 2, 3 }` with `BinarySerializationThreshold = 0`:
 
 ```text
 42 01 03 01 02 03                              B, id=1, length=3, payload 01 02 03
@@ -70,7 +72,7 @@ E
 
 The number and size of `J` segments depends on when `System.Text.Json` flushes its buffer (`JsonSerializerOptions.DefaultBufferSize`), not on the object structure.
 
-## Supported binary CLR types
+## Supported CLR types
 
 - `byte[]`
 - `Memory<byte>`
@@ -79,6 +81,8 @@ The number and size of `J` segments depends on when `System.Text.Json` flushes i
 - `System.BinaryData`
 - `ReadOnlySequence<byte>` (multi-segment sequences are copied on write)
 - `ImmutableArray<byte>` (net8.0 and later only)
+- `List<byte>`
+- `string` / `string?` - inline JSON by default. Set `BinaryStringSerialization` to a `Func<string, bool>` that returns `true` for strings that should use an interleaved binary segment. `null` serializes as JSON `null`.
 
 `null` remains JSON `null`.
 

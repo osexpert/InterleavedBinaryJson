@@ -296,7 +296,7 @@ internal sealed class JsonSegmentReadStream : Stream
 		var id = ReadInt32();
 		var length = ReadInt32();
 
-		if (length < 0 || length > _context.BinOptions.MaxBinaryPayloadLength)
+		if (length < 0 || length > _context.BinOptions.BinaryDeserializationLimit)
 			throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
 #if NET8_0_OR_GREATER
@@ -313,7 +313,7 @@ internal sealed class JsonSegmentReadStream : Stream
 		var id = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
 		var length = await ReadInt32Async(cancellationToken).ConfigureAwait(false);
 
-		if (length < 0 || length > _context.BinOptions.MaxBinaryPayloadLength)
+		if (length < 0 || length > _context.BinOptions.BinaryDeserializationLimit)
 			throw new InvalidDataException($"Unsupported binary payload length: {length}.");
 
 #if NET8_0_OR_GREATER

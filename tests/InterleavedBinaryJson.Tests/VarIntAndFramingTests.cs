@@ -152,7 +152,7 @@ public sealed class FramingTests
 	[TestMethod]
 	public async Task BinaryLength_AboveConfiguredMax_IsRejected()
 	{
-		var options = new BinaryJsonSerializerOptions { MaxBinaryPayloadLength = 10 };
+		var options = new BinaryJsonSerializerOptions { BinaryDeserializationLimit = 10 };
 		var bytes = Concat(Type('B'), VarInt(1), VarInt(11));
 
 		await AssertRejects<InvalidDataException>(bytes, options);

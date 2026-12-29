@@ -6,21 +6,20 @@ namespace InterleavedBinaryJson.Converters;
 
 internal sealed class ImmutableArrayConverter : BinaryConverter<ImmutableArray<byte>>
 {
+	const string InvalidOperationExceptionText = "This operation cannot be performed on a default instance of ImmutableArray<byte>. " +
+				"Consider initializing the array, or checking the ImmutableArray<byte>.IsDefault property.";
+
 	// Same as System.Text.Json: a default ImmutableArray<byte> cannot be serialized.
 	protected override ReadOnlyMemory<byte> GetBytes(ImmutableArray<byte> value) =>
 		value.IsDefault
-			? throw new InvalidOperationException(
-				"This operation cannot be performed on a default instance of ImmutableArray<byte>. " +
-				"Consider initializing the array, or checking the ImmutableArray<byte>.IsDefault property.")
+			? throw new InvalidOperationException(InvalidOperationExceptionText)
 			: value.AsMemory();
 
 	protected override ImmutableArray<byte> FromBytes(byte[] bytes) => ImmutableArray.Create(bytes);
 
 	protected override int GetLength(ImmutableArray<byte> value) =>
 		value.IsDefault
-			? throw new InvalidOperationException(
-				"This operation cannot be performed on a default instance of ImmutableArray<byte>. " +
-				"Consider initializing the array, or checking the ImmutableArray<byte>.IsDefault property.")
+			? throw new InvalidOperationException(InvalidOperationExceptionText)
 			: value.Length;
 
 	protected override ImmutableArray<byte> ReadDefault(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

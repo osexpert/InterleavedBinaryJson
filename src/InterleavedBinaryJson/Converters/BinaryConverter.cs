@@ -42,20 +42,20 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	{
 		var length = GetLength(value);
 		var ctx = BinarySerializationContext.Current;
-		if (length < ctx.BinOptions.MinBinarySegmentSize)
+		if (length >= ctx.BinOptions.BinarySerializationThreshold)
 		{
-			WriteDefault(writer, value, options);
+			var bytes = GetBytes(value);
+			// No writer.Flush() here. Binaries are queued and InterleavingWriteStream
+			// write it before next JSON-chunk.
+			var id = ctx.WriteBinary(bytes);
+
+			writer.WriteStartObject();
+			writer.WriteNumber("$bin", id);
+			writer.WriteEndObject();
 			return;
 		}
 
-		var bytes = GetBytes(value);
-		// No writer.Flush() here. Binaries are queued and InterleavingWriteStream
-		// write it before next JSON-chunk.
-		var id = ctx.WriteBinary(bytes);
-
-		writer.WriteStartObject();
-		writer.WriteNumber("$bin", id);
-		writer.WriteEndObject();
+		WriteDefault(writer, value, options);
 	}
 
 	public override T Read(

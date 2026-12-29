@@ -1,3 +1,9 @@
+## 0.0.8
+- Support `List<byte>`
+- Support `string` / `string?` with `BinaryStringSerialization` func (default: all strings inline)
+- Rename `MinBinarySegmentSize` to `BinarySerializationThreshold`
+- Rename `MaxBinaryPayloadLength` to `BinaryDeserializationLimit`
+
 ## 0.0.7
 - Change keyword from '$binary' to '$bin' (shorter, just like '$ref')
 - Avoid ToArray() on json and payload in NETSTANDARD2.0 (use MemoryMarshal.TryGetArray)

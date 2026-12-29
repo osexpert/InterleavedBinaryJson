@@ -21,8 +21,8 @@
     <Company>osexpert</Company>      
     <PackageReleaseNotes>See https://github.com/osexpert/InterleavedBinaryJson/blob/main/CHANGELOG.md for details</PackageReleaseNotes>
     
-    <VersionPrefix>0.0.7</VersionPrefix>
-    <PackageTags>json binary stream serialization</PackageTags>
+    <VersionPrefix>0.0.8</VersionPrefix>
+    <PackageTags>json binary binaryjson stream serialization</PackageTags>
     <Description>A serializer that writes JSON and binary payloads as interleaved stream segments.</Description>
 		        
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

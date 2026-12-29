@@ -1,4 +1,3 @@
-using InterleavedBinaryJson.Converters;
 using System.Buffers;
 #if NET8_0_OR_GREATER
 using System.Collections.Immutable;
@@ -6,7 +5,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace InterleavedBinaryJson;
+namespace InterleavedBinaryJson.Converters;
 
 /// <summary>
 /// Replaces the normal Base64 JSON representation for the standard byte-oriented types
@@ -20,12 +19,13 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 		typeToConvert == typeof(ReadOnlyMemory<byte>) ||
 		typeToConvert == typeof(ArraySegment<byte>) ||
 		typeToConvert == typeof(BinaryData) ||
-		typeToConvert == typeof(ReadOnlySequence<byte>)
+		typeToConvert == typeof(ReadOnlySequence<byte>) ||
 #if NET8_0_OR_GREATER
-		|| typeToConvert == typeof(ImmutableArray<byte>);
-#else
-		;
+		typeToConvert == typeof(ImmutableArray<byte>) ||
 #endif
+		typeToConvert == typeof(string) ||
+		typeToConvert == typeof(List<byte>)
+		;
 
 	public override JsonConverter CreateConverter(
 		Type typeToConvert,
@@ -43,11 +43,15 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 			return new BinaryDataConverter();
 		if (typeToConvert == typeof(ReadOnlySequence<byte>))
 			return new ReadOnlySequenceConverter();
-
 #if NET8_0_OR_GREATER
 		if (typeToConvert == typeof(ImmutableArray<byte>))
 			return new ImmutableArrayConverter();
 #endif
+		if (typeToConvert == typeof(string))
+			return new StringConverter();
+
+		if (typeToConvert == typeof(List<byte>))
+			return new ListConverter();
 
 		throw new NotSupportedException($"Unsupported binary type: {typeToConvert}.");
 	}
