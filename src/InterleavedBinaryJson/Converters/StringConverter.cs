@@ -35,7 +35,6 @@ internal sealed class StringConverter : JsonConverter<string?>
 		Type typeToConvert,
 		JsonSerializerOptions options)
 	{
-		// Interleaved binary segment reference (used for larger payloads).
 		if (reader.TokenType == JsonTokenType.Null)
 			return null;
 

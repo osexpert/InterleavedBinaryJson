@@ -49,7 +49,6 @@ internal sealed class BinaryJsonConverterFactory : JsonConverterFactory
 #endif
 		if (typeToConvert == typeof(string))
 			return new StringConverter();
-
 		if (typeToConvert == typeof(List<byte>))
 			return new ListConverter();
 

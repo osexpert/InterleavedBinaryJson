@@ -32,8 +32,8 @@ public sealed class TestStrings
         var data = SerializeToBytes(original);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("\"hello\""), wire);
-        Assert.IsFalse(wire.Contains("$bin"), wire);
+        Assert.Contains("\"hello\"", wire, wire);
+        Assert.DoesNotContain("$bin", wire, wire);
 
         var result = DeserializeFromBytes<string>(data);
         Assert.AreEqual(original, result);
@@ -50,7 +50,7 @@ public sealed class TestStrings
         var data = SerializeToBytes(original, binOptions);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("{\"$bin\":1}"), wire);
+        Assert.Contains("{\"$bin\":1}", wire, wire);
 
         var result = DeserializeFromBytes<string>(data, binOptions);
         Assert.AreEqual(original, result);
@@ -67,8 +67,8 @@ public sealed class TestStrings
         var data = SerializeToBytes(original, binOptions);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("\"hello\""), wire);
-        Assert.IsFalse(wire.Contains("$bin"), wire);
+        Assert.Contains("\"hello\"", wire, wire);
+        Assert.DoesNotContain("$bin", wire, wire);
 
         var result = DeserializeFromBytes<string>(data, binOptions);
         Assert.AreEqual(original, result);
@@ -85,7 +85,7 @@ public sealed class TestStrings
         var data = SerializeToBytes(original, binOptions);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("{\"$bin\":1}"), wire);
+        Assert.Contains("{\"$bin\":1}", wire, wire);
 
         var result = DeserializeFromBytes<string>(data, binOptions);
         Assert.AreEqual(original, result);
@@ -98,7 +98,7 @@ public sealed class TestStrings
         var data = SerializeToBytes(original);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("null"), wire);
+        Assert.Contains("null", wire, wire);
 
         var result = DeserializeFromBytes<string?>(data);
         Assert.IsNull(result);
@@ -111,8 +111,8 @@ public sealed class TestStrings
         var data = SerializeToBytes(original);
         var wire = GetWireText(data);
 
-        Assert.IsTrue(wire.Contains("\"\""), wire);
-        Assert.IsFalse(wire.Contains("$bin"), wire);
+        Assert.Contains("\"\"", wire, wire);
+        Assert.DoesNotContain("$bin", wire, wire);
 
         var result = DeserializeFromBytes<string>(data);
         Assert.AreEqual(original, result);
@@ -133,7 +133,8 @@ public sealed class TestStrings
         var original = new StringWrapper { Name = "test value" };
         var data = SerializeToBytes(original);
         var result = DeserializeFromBytes<StringWrapper>(data);
-        Assert.AreEqual(original.Name, result.Name);
+        Assert.IsNotNull(result);
+		Assert.AreEqual(original.Name, result.Name);
     }
 
     [TestMethod]
@@ -142,7 +143,8 @@ public sealed class TestStrings
         var original = new StringWrapper { Name = null };
         var data = SerializeToBytes(original);
         var result = DeserializeFromBytes<StringWrapper>(data);
-        Assert.IsNull(result.Name);
+		Assert.IsNotNull(result);
+		Assert.IsNull(result.Name);
     }
 
     [TestMethod]

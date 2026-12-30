@@ -63,7 +63,6 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 		Type typeToConvert,
 		JsonSerializerOptions options)
 	{
-		// Interleaved binary segment reference (used for larger payloads).
 		if (reader.TokenType == JsonTokenType.StartObject)
 		{
 			if (!reader.Read() || reader.TokenType != JsonTokenType.PropertyName ||

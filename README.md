@@ -57,7 +57,7 @@ Example: serializing a root `byte[] { 1, 2, 3 }` with `BinarySerializationThresh
 
 ```text
 42 01 03 01 02 03                              B, id=1, length=3, payload 01 02 03
-4A 0D 7B 22 24 62 69 6E 22 3A 31 7D   J, length=12, {"$bin":1}
+4A 0D 7B 22 24 62 69 6E 22 3A 31 7D            J, length=12, {"$bin":1}
 45                                             E
 ```
 
@@ -82,7 +82,7 @@ The number and size of `J` segments depends on when `System.Text.Json` flushes i
 - `ReadOnlySequence<byte>` (multi-segment sequences are copied on write)
 - `ImmutableArray<byte>` (net8.0 and later only)
 - `List<byte>`
-- `string` / `string?` - inline JSON by default. Set `BinaryStringSerialization` to a `Func<string, bool>` that returns `true` for strings that should use an interleaved binary segment. `null` serializes as JSON `null`.
+- `string` / `string?` - inline JSON by default. Set `BinaryStringSerialization` to a `Func<string, bool>` that returns `true` for strings that should use an interleaved binary segment.
 
 `null` remains JSON `null`.
 

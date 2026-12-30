@@ -13,7 +13,7 @@ internal sealed class BinarySerializationContext : IDisposable
 	private int _nextId;
 	private bool _disposed;
 
-	private BinaryJsonSerializerOptions _binOptions;
+	private readonly BinaryJsonSerializerOptions _binOptions;
 
 	private BinarySerializationContext(InterleavingWriteStream? sink, BinaryJsonSerializerOptions binOptions, bool reading)
 	{

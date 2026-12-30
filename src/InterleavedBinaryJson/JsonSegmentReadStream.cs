@@ -208,8 +208,8 @@ internal sealed class JsonSegmentReadStream : Stream
 
 #else
 	public override async ValueTask<int> ReadAsync(
-	Memory<byte> buffer,
-	CancellationToken cancellationToken = default)
+		Memory<byte> buffer,
+		CancellationToken cancellationToken = default)
 	{
 #if NET8_0_OR_GREATER
         ObjectDisposedException.ThrowIf(_disposed, this);
