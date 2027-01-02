@@ -42,7 +42,7 @@ internal abstract class BinaryConverter<T> : JsonConverter<T>
 	{
 		var length = GetLength(value);
 		var ctx = BinarySerializationContext.Current;
-		if (length >= ctx.BinOptions.BinarySerializationThreshold)
+		if (length >= ctx.Options.BinarySerializationThreshold)
 		{
 			var bytes = GetBytes(value);
 			// No writer.Flush() here. Binaries are queued and InterleavingWriteStream

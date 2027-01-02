@@ -14,7 +14,7 @@ internal sealed class StringConverter : JsonConverter<string?>
 			return;
 		}
 
-		if (ctx.BinOptions.BinaryStringSerialization?.Invoke(value) ?? false)
+		if (ctx.Options.BinaryStringSerialization?.Invoke(value) ?? false)
 		{
 			var bytes = Encoding.UTF8.GetBytes(value);
 			// No writer.Flush() here. Binaries are queued and InterleavingWriteStream
